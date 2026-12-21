@@ -107,7 +107,8 @@
       <ModuleDefinitionFile>Source.def</ModuleDefinitionFile>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /R /Y "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"</Command>
+      <Command>if exist "$(ETS_STEAM_PROGRAM_FOLDER)" if not exist "$(ETS_STEAM_PROGRAM_FOLDER)\plugins" mkdir "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"
+if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -131,7 +132,8 @@
       <ModuleDefinitionFile>Source.def</ModuleDefinitionFile>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /R /Y "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"</Command>
+      <Command>if exist "$(ETS_STEAM_PROGRAM_FOLDER)" if not exist "$(ETS_STEAM_PROGRAM_FOLDER)\plugins" mkdir "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"
+if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -153,7 +155,8 @@
       <ModuleDefinitionFile>ETS2DataCapture.def</ModuleDefinitionFile>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /R /Y "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"</Command>
+      <Command>if exist "$(ETS_STEAM_PROGRAM_FOLDER)" if not exist "$(ETS_STEAM_PROGRAM_FOLDER)\plugins" mkdir "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"
+if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -180,7 +183,8 @@
       <ModuleDefinitionFile>ETS2DataCapture.def</ModuleDefinitionFile>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /R /Y "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"</Command>
+      <Command>if exist "$(ETS_STEAM_PROGRAM_FOLDER)" if not exist "$(ETS_STEAM_PROGRAM_FOLDER)\plugins" mkdir "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"
+if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>

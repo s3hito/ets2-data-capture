@@ -13,8 +13,10 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <PostBuildEvent>
-      <Command>xcopy /R /Y "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"
-xcopy /R /Y "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_PROGRAM_FOLDER)\plugins"</Command>
+      <Command>if exist "$(ETS_STEAM_PROGRAM_FOLDER)" if not exist "$(ETS_STEAM_PROGRAM_FOLDER)\plugins" mkdir "$(ETS_STEAM_PROGRAM_FOLDER)\plugins"
+if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_STEAM_PROGRAM_FOLDER)\plugins\"
+if exist "$(ETS_PROGRAM_FOLDER)" if not exist "$(ETS_PROGRAM_FOLDER)\plugins" mkdir "$(ETS_PROGRAM_FOLDER)\plugins"
+if exist "$(ETS_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformShortName)\$(Configuration)\$(ProjectName).dll" "$(ETS_PROGRAM_FOLDER)\plugins\"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>

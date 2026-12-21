@@ -219,7 +219,8 @@ LRESULT CALLBACK ETS2Hook::hWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 {
 	switch (uMsg) {
 		case WM_KEYDOWN: {
-			if (wParam == 0xDC && GetKeyState(VK_CONTROL) & 0x8000) {
+			// VK_OEM_3 (0xC0) is the backtick/tilde key
+			if (wParam == VK_OEM_3 && GetKeyState(VK_CONTROL) & 0x8000) {
 				std::wcout << "Setting drawEnabled to " << !imGuiDrawEnabled << std::endl;
 				imGuiDrawEnabled = !imGuiDrawEnabled;
 			}
