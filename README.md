@@ -72,7 +72,7 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
 | `local_scale` | `scs_value_float_t` |
 
 ### Output formats (`TextureBuffer.cpp`)
-- **Color** → `<name>.bmp`: custom 54-byte `BMHead` BMP writer (24-bit BGR, bottom-up rows).
+- **Color** → `<name>.bmp`: custom 54-byte `BMHead` BMP writer (24-bit BGR, top-down rows).
 - **DepthBuffer** → `<name>.depth.raw`: custom `DEPTHHead` with magic `DP`, 24-bit depth (3 bytes per pixel re-packed from the low 24 bits of a 32-bit texel), plus `min_val`/`max_val` normalized 0..1.
 - **RealDepthTexture** → `<name>.depth.raw`: `DEPTHHead` with magic `DR`, 16-bit half-float depth per pixel (`half.hpp`), extracted as the `z` component of an `R16G16B16A16_FLOAT` texel, with `min_val`/`max_val`. Uses `DEPTHHead::offset = 28` (7 × 4-byte fields) and header size as defined in the struct — parses the raw file header before the pixel data.
 - Note: the configured `ImagefileFormat` value is stored but the writers currently hardcode `.bmp` / `.depth.raw` extensions.

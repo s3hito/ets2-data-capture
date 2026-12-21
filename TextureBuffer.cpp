@@ -83,7 +83,9 @@ void TextureBuffer::saveScreenshot(const char* fileName)
 
 	int k_data = 0, k_orig = 0;
 
-	for (int row = height - 1; row >= 0; row--)
+	// D3D11 textures are stored top-to-bottom and BMHead uses a negative height
+	// (top-down DIB), so rows are written in natural order.
+	for (int row = 0; row < height; row++)
 	{
 		for (int col = 0; col < width; col++) 
 		{
@@ -127,7 +129,7 @@ void TextureBuffer::saveDepth(const char* fileName)
 
 	int k_data = 0, k_orig = 0;
 
-	for (int row = height - 1; row >= 0; row--)
+	for (int row = 0; row < height; row++)
 	{
 		for (int col = 0; col < width; col++)
 		{
@@ -176,7 +178,7 @@ void TextureBuffer::saveRealDepth(const char* fileName)
 	RealDepthData* orig = reinterpret_cast<RealDepthData*>(mappedRes.pData);
 	int k_orig = 0, k_data = 0;
 
-	for (int row = height - 1; row >= 0; row--)
+	for (int row = 0; row < height; row++)
 	{
 		for (int col = 0; col < width; col++)
 		{
