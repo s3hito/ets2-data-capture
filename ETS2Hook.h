@@ -44,6 +44,8 @@ class ETS2Hook
 
 	ID3D11Texture2D *pScreenshotTexture = nullptr, *pLastScreenshotTexture = nullptr;
 	ID3D11Texture2D *pDepthTexture = nullptr, *pLastDepthTexture = nullptr;
+	ID3D11Texture2D *pRealDepthCandidate = nullptr;
+	bool depthTextureIsRealDepth = false;
 	
 	HWND outputWindow = nullptr;
 

@@ -457,7 +457,7 @@ HRESULT ETS2Hook::TakeScreenshot2()
 		{
 			PLOGV << "Depth texture: \n" << ets2dc_utils::DumptTextureData(pDepthTexture);
 
-			TextureBuffer::Type bufferType = captureDepth == 1 ? TextureBuffer::Type::DepthBuffer : TextureBuffer::Type::RealDepthTexture;
+			TextureBuffer::Type bufferType = depthTextureIsRealDepth ? TextureBuffer::Type::RealDepthTexture : TextureBuffer::Type::DepthBuffer;
 			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pDepthTexture, bufferType);
 
 			if (buffer->type != TextureBuffer::Type::Invalid)
@@ -521,45 +521,60 @@ void ETS2Hook::saveBuffer()
 void ETS2Hook::DrawHook(ets2dc_dx11hook::Draw oDraw, ID3D11DeviceContext* context, UINT VertexCount, UINT StartVertexLocation)
 {	
 	if (IsCapturing()) {
-		// Only if texure pointers need to be updated
-		if (pScreenshotTexture == nullptr) {
+		const bool needScreenshot = (pScreenshotTexture == nullptr);
+		const bool needDepthBuffer = (captureDepth > 0 && pDepthTexture == nullptr);
+
+		// Only query render targets while there is still something to update
+		if (needScreenshot || needDepthBuffer) {
 			// Last draw to depth texture reveals final render target
 			// and depth buffer
 			ID3D11RenderTargetView* renderTargetView = nullptr;
 			ID3D11DepthStencilView* depthStencilView = nullptr;
 			context->OMGetRenderTargets(1, &renderTargetView, &depthStencilView);
 
-			if (renderTargetView != nullptr && depthStencilView != nullptr)
+			if (needScreenshot && renderTargetView != nullptr)
 			{
-				// there is only a depth stencil view, the right one
 				ID3D11Resource* res = nullptr;
 				renderTargetView->GetResource(&res);
 
 				if (res != nullptr)
 				{
-					pLastScreenshotTexture = nullptr;
+					if (pLastScreenshotTexture != nullptr) {
+						pLastScreenshotTexture->Release();
+						pLastScreenshotTexture = nullptr;
+					}
 					res->QueryInterface(&pLastScreenshotTexture);
 					res->Release();
 				}
 
-				renderTargetView->Release();
 				PLOGV << "Render buffer resource grabbed";
+			}
 
-				if(captureDepth==1) 
+			// Keep the last bound depth-stencil buffer as a fallback when the game
+			// doesn't expose a float depth render target (or depth capture is level 1)
+			if (needDepthBuffer && depthStencilView != nullptr)
+			{
+				ID3D11Resource* res = nullptr;
+				depthStencilView->GetResource(&res);
+
+				if (res != nullptr)
 				{
-					res = nullptr;
-					depthStencilView->GetResource(&res);
-
-					if (res != nullptr)
-					{
+					if (pLastDepthTexture != nullptr) {
+						pLastDepthTexture->Release();
 						pLastDepthTexture = nullptr;
-						res->QueryInterface(&pLastDepthTexture);
-						res->Release();
 					}
-
-					depthStencilView->Release();
-					PLOGV << "Depth buffer resource grabbed";
+					res->QueryInterface(&pLastDepthTexture);
+					res->Release();
 				}
+
+				PLOGV << "Depth buffer resource grabbed";
+			}
+
+			if (renderTargetView != nullptr) {
+				renderTargetView->Release();
+			}
+			if (depthStencilView != nullptr) {
+				depthStencilView->Release();
 			}
 		}
 	}
@@ -604,6 +619,7 @@ void ETS2Hook::ClearDepthStencilViewHook(ets2dc_dx11hook::ClearDepthStencilView 
 void ETS2Hook::ClearRenderTargetViewHook(ets2dc_dx11hook::ClearRenderTargetView oClearRenderTargetView, ID3D11DeviceContext* deviceContext, ID3D11RenderTargetView* pRenderTargetView, const FLOAT ColorRGBA[4])
 {
 	static int clearCalls = 0;
+	static int clearDebugBudget = 12;
 
 	if (Initialized && IsCapturing())
 	{
@@ -613,15 +629,50 @@ void ETS2Hook::ClearRenderTargetViewHook(ets2dc_dx11hook::ClearRenderTargetView 
 			frameStart = false;
 		}		
 
-		if (clearCalls == 1 && pDepthTexture==nullptr && captureDepth==2)	
+		// The "real depth" texture is a float render target cleared every frame.
+		// Don't depend on it being exactly the second ClearRenderTargetView call of the
+		// frame (clear order/count varies between game versions): prefer the second call
+		// like the original heuristic, but accept any float render target as candidate.
+		if (captureDepth >= 2 && pDepthTexture == nullptr)
 		{
-			// This is the real depth texture we want
 			ID3D11Resource *resource = nullptr;
 			pRenderTargetView->GetResource(&resource);
-			resource->QueryInterface(&pDepthTexture);
-			resource->Release();
 
-			PLOGD << "Real depth texture resource grabbed from call #" << clearCalls;
+			if (resource != nullptr)
+			{
+				ID3D11Texture2D* texture = nullptr;
+				if (SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&texture)) && texture != nullptr)
+				{
+					D3D11_TEXTURE2D_DESC desc;
+					texture->GetDesc(&desc);
+
+					if (clearDebugBudget > 0)
+					{
+						clearDebugBudget--;
+						PLOGD << "ClearRenderTargetView #" << clearCalls << ": " << desc.Width << "x" << desc.Height
+							<< " format " << (int)desc.Format;
+					}
+
+					const bool isRealDepthFormat = desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
+
+					if (isRealDepthFormat && (clearCalls == 1 || pRealDepthCandidate == nullptr))
+					{
+						if (pRealDepthCandidate != nullptr) {
+							pRealDepthCandidate->Release();
+						}
+						pRealDepthCandidate = texture; // keep the reference owned by QI
+						texture = nullptr;
+
+						PLOGD << "Real depth candidate texture grabbed from call #" << clearCalls;
+					}
+
+					if (texture != nullptr) {
+						texture->Release();
+					}
+				}
+
+				resource->Release();
+			}
 		}
 	}
 
@@ -668,12 +719,33 @@ void ETS2Hook::CaptureBlock(float deltaTime)
 	endRawInputCapture();
 
 	if (IsCapturing()) {
-		if (pDepthTexture == nullptr || pScreenshotTexture == nullptr)
+		// Take ownership of the most recently grabbed render target texture
+		if (pScreenshotTexture == nullptr && pLastScreenshotTexture != nullptr) {
+			pScreenshotTexture = pLastScreenshotTexture;
+			pLastScreenshotTexture = nullptr;
+		}
+
+		// Prefer the float "real depth" render target if the game cleared one
+		if (captureDepth > 0 && pDepthTexture == nullptr && pRealDepthCandidate != nullptr) {
+			pDepthTexture = pRealDepthCandidate;
+			pRealDepthCandidate = nullptr;
+			depthTextureIsRealDepth = true;
+			PLOGD << "Using real depth (float) render target as depth texture";
+		}
+
+		// Fall back to the depth-stencil buffer if no float depth target was found
+		if (captureDepth > 0 && pDepthTexture == nullptr && pLastDepthTexture != nullptr) {
+			pDepthTexture = pLastDepthTexture;
+			pLastDepthTexture = nullptr;
+			depthTextureIsRealDepth = false;
+			PLOGD << "Using depth-stencil buffer as depth texture";
+		}
+
+		const bool depthReady = (captureDepth == 0 || pDepthTexture != nullptr);
+		if (!depthReady || pScreenshotTexture == nullptr)
 		{
 			// return until both references are grabbed
 			PLOGV << "Depth or Render buffer not grabbed";
-			// pDepthTexture = pLastDepthTexture;
-			pScreenshotTexture = pLastScreenshotTexture;
 			return;
 		}
 
@@ -722,6 +794,7 @@ void ETS2Hook::PauseBlock(float deltaTime)
 	{
 		pDepthTexture->Release();
 		pDepthTexture = nullptr;
+		depthTextureIsRealDepth = false;
 		PLOGV << "Depth texture released";
 	}
 	
@@ -730,6 +803,24 @@ void ETS2Hook::PauseBlock(float deltaTime)
 		pScreenshotTexture->Release();
 		pScreenshotTexture = nullptr;
 		PLOGV << "Render texture released";
+	}
+
+	if (pRealDepthCandidate != nullptr)
+	{
+		pRealDepthCandidate->Release();
+		pRealDepthCandidate = nullptr;
+	}
+
+	if (pLastScreenshotTexture != nullptr)
+	{
+		pLastScreenshotTexture->Release();
+		pLastScreenshotTexture = nullptr;
+	}
+
+	if (pLastDepthTexture != nullptr)
+	{
+		pLastDepthTexture->Release();
+		pLastDepthTexture = nullptr;
 	}
 
 	// Do Gui management

@@ -32,8 +32,8 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
 
 3. **Frame capture pipeline**
    - While capturing, the hook tracks render/depth textures from the game's draw calls:
-     - `DrawHook` grabs the currently bound render target view and depth-stencil view resources (`OMGetRenderTargets`) right before the main scene draw — the last draw revealing the final render target/depth buffer.
-     - `ClearRenderTargetViewHook` grabs the "real" depth texture (a render target containing depth in a float format) on the second clear of a frame when real-depth capture is enabled.
+     - `DrawHook` grabs the currently bound render target view and depth-stencil view resources (`OMGetRenderTargets`) right before the main scene draw — the last draw revealing the final render target/depth buffer. The depth-stencil buffer is kept as a fallback depth source.
+     - `ClearRenderTargetViewHook` looks for the "real" depth texture (an `R16G16B16A16_FLOAT` render target), preferring the second clear of a frame but accepting other clears of float targets as candidates.
      - `ClearDepthStencilViewHook` is present but currently just passes through.
    - `PresentHook` drives a delta-time accumulator: a snapshot is taken whenever `accumDelta >= 1 / ConsecutiveFrames` (i.e. at the configured capture FPS). It also holds the capture state machine (`capturing`: 0 = off, 1 = just restarted, 2 = running).
    - Snapshots are copied into a `TextureBuffer` (a `D3D11_USAGE_STAGING` texture) on the render thread and pushed into a bounded `moodycamel::ReaderWriterQueue` (capacity 100). A dedicated background `saveBuffer()` thread dequeues and writes images to disk so the game thread is not blocked by file I/O.
@@ -100,7 +100,7 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
 - `TelemetryFile` and the hook's capturing state are initialized via config; the GUI writes changed settings back with a batched save (`begin_save_session` / `end_save_session`).
 
 ### Notes / known quirks
-- `updateSettings()` currently multiplies the GUI `captureDepth` flag by 2, so capture always uses the "real depth" texture path (`RealDepthTexture`) unless changed in code; the old `DepthBuffer` path is still present.
+- `updateSettings()` multiplies the GUI `captureDepth` flag by 2 (so enabling depth capture yields `captureDepth == 2`). Each frame prefers the float `RealDepthTexture` candidate; if none was cleared (for example, the game only issues one `ClearRenderTargetView` call per frame), it falls back to the depth-stencil buffer (`DepthBuffer`) so capture still proceeds instead of logging "Depth or Render buffer not grabbed" indefinitely. The log reports which source was used.
 - `SaveSettings()` persists only a subset of settings (FPS, seconds between snapshots, depth, telemetry, log level); image folder/name/format are read-only from the config file.
 - `discarded-code.cpp` contains abandoned experiments (DirectInput8 hooking and older texture-capture code) and is not part of the active flow.
 - `log.h` provides legacy debug console helpers (`DEBUG_INIT`, `DEBUG_PRINT`) that are unused by the main flow.
