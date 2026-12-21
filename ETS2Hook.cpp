@@ -451,6 +451,10 @@ HRESULT ETS2Hook::TakeScreenshot2()
 				data->image = buffer;
 				capture = true;
 			}
+			else
+			{
+				delete buffer;
+			}
 		}
 
 		if (pDepthTexture != nullptr && captureDepth > 0)
@@ -464,6 +468,10 @@ HRESULT ETS2Hook::TakeScreenshot2()
 			{
 				data->depth = buffer;
 				capture = true;
+			}
+			else
+			{
+				delete buffer;
 			}
 		}
 
@@ -480,6 +488,7 @@ HRESULT ETS2Hook::TakeScreenshot2()
 		}
 		else {
 			hr = E_FAIL;
+			delete data;
 		}
 	}
 		
@@ -844,8 +853,10 @@ bool ETS2Hook::IsCapturing()
 
 void ETS2Hook::GenerateFileFormatString()
 {
-	std::wstring folderName = stats.formatted(imageFolder);	
-	ets2dc_utils::CreateFolderIfNotExists(folderName);	
+	std::wstring folderName = stats.formatted(imageFolder);
+	if (!ets2dc_utils::CreateFolderIfNotExists(folderName)) {
+		PLOGE << L"Error creating capture folder: " << folderName;
+	}
 	formatString = folderName + imageFileName;
 }
 

@@ -4,6 +4,10 @@
 TelemetryFile::TelemetryFile(const wchar_t* fileName)
 {
 	file.open(fileName);
+	if (!file.is_open())
+	{
+		PLOGE << L"Error opening telemetry file: " << fileName;
+	}
 }
 
 TelemetryFile::~TelemetryFile()

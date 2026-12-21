@@ -29,10 +29,11 @@ namespace ets2dc_utils
 	int LogLevelFromString(std::string logLevel);
 
 	/// <summary>
-	/// Creates a folder if it does not exist
+	/// Creates a folder and any missing parent folders if it does not exist
 	/// </summary>
 	/// <param name="folder"></param>
-	void CreateFolderIfNotExists(std::wstring folder);
+	/// <returns>true if the folder exists after the call, false on error</returns>
+	bool CreateFolderIfNotExists(const std::wstring& folder);
 
 	/// <summary>
 	/// Returns windows user Documents folder

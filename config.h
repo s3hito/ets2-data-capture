@@ -29,7 +29,7 @@ namespace ets2dc_config {
 		constexpr const int consecutive_frames = 10;
 		constexpr const int seconds_between_captures = 1;
 		constexpr const wchar_t* image_file_name = L"capture-{frame:010d}";
-		constexpr const wchar_t* image_folder = L"{projectFolder}\\data\\{year:04d}{month:02d}{day:02d}-{session:06d}\\";
+		constexpr const wchar_t* image_folder = L"{projectFolder}data\\{year:04d}{month:02d}{day:02d}-{session:06d}\\";
 		constexpr const wchar_t* image_file_format = L"bmp";
 		constexpr const char* log_level = "debug";
 		constexpr const bool capture_depth = true;

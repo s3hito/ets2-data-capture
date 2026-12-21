@@ -26,6 +26,7 @@ TextureBuffer::TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDevice
 	if (FAILED(hr))
 	{
 		PLOGE << "Error creating staging texture: " << ets2dc_utils::GetErrorDesc(hr);
+		type = Type::Invalid;
 		return;
 	}
 
@@ -35,6 +36,8 @@ TextureBuffer::TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDevice
 	if (FAILED(hr))
 	{
 		PLOGE << "Error mapping staging texture" << ets2dc_utils::GetErrorDesc(hr);
+		type = Type::Invalid;
+		return;
 	}
 
 	valid = true;
@@ -61,8 +64,14 @@ void TextureBuffer::saveScreenshot(const char* fileName)
 	std::string name(fileName);
 	name += ".bmp";
 
-	FILE* fp;
-	fopen_s(&fp, name.c_str(), "wb");
+	FILE* fp = nullptr;
+	errno_t openErr = fopen_s(&fp, name.c_str(), "wb");
+	if (openErr != 0 || fp == nullptr)
+	{
+		PLOGE << "Error opening screenshot file for writing: " << name << " (error " << openErr << ")";
+		return;
+	}
+
 	fwrite(&header, 1, sizeof(header), fp);
 
 	int width = desc.Width;
@@ -101,8 +110,13 @@ void TextureBuffer::saveDepth(const char* fileName)
 
 	DEPTHHead header(desc.Width, desc.Height, false);
 
-	FILE* fp;
-	fopen_s(&fp, name.c_str(), "wb");
+	FILE* fp = nullptr;
+	errno_t openErr = fopen_s(&fp, name.c_str(), "wb");
+	if (openErr != 0 || fp == nullptr)
+	{
+		PLOGE << "Error opening depth file for writing: " << name << " (error " << openErr << ")";
+		return;
+	}
 
 	int width = desc.Width;
 	int height = desc.Height;
@@ -146,8 +160,13 @@ void TextureBuffer::saveRealDepth(const char* fileName)
 
 	DEPTHHead header(desc.Width, desc.Height, true);
 
-	FILE* fp;
-	fopen_s(&fp, name.c_str(), "wb");
+	FILE* fp = nullptr;
+	errno_t openErr = fopen_s(&fp, name.c_str(), "wb");
+	if (openErr != 0 || fp == nullptr)
+	{
+		PLOGE << "Error opening real depth file for writing: " << name << " (error " << openErr << ")";
+		return;
+	}
 
 	int width = desc.Width;
 	int height = desc.Height;

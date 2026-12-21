@@ -1,5 +1,8 @@
 #include "utils.h"
 
+#include <filesystem>
+#include <system_error>
+
 namespace ets2dc_utils {
 
 	namespace 
@@ -31,12 +34,16 @@ namespace ets2dc_utils {
 		return projectData;
 	}
 
-	void CreateFolderIfNotExists(std::wstring folder)
+	bool CreateFolderIfNotExists(const std::wstring& folder)
 	{
-		if (!PathIsDirectoryW(folder.c_str()))
+		std::error_code ec;
+		if (std::filesystem::is_directory(folder, ec))
 		{
-			CreateDirectory(folder.c_str(), NULL);
+			return true;
 		}
+
+		std::filesystem::create_directories(folder, ec);
+		return !ec;
 	}
 
 	const wchar_t* GetErrorDesc(HRESULT hr)

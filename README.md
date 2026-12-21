@@ -87,7 +87,8 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
 - Uses `fmt::format` (via [fmt](fmt/)) with named arguments. Available placeholders in format strings:
   `{session}`, `{frame}`, `{snapshot}`, `{totalFramesCaptured}`, `{totalSnapshotsTaken}`, `{timestamp}`, `{year}`, `{month}`, `{day}`, `{hour}`, `{minute}`, `{second}`, `{millisecond}`, `{documentsFolder}`, `{projectFolder}`.
 - Defaults:
-  - `ImageFolder` = `{projectFolder}\data\{year:04d}{month:02d}{day:02d}-{session:06d}\`
+  - `ImageFolder` = `{projectFolder}data\{year:04d}{month:02d}{day:02d}-{session:06d}\`
+  - Note: `{projectFolder}` already ends with a backslash, so the default template does not add another separator.
   - `ImageFileName` = `capture-{frame:010d}`
   - `projectFolder` = `%USERPROFILE%\Documents\ETS2DataCapture\`
 - Each capture session increments `LastSession` in the config and creates its output folder if needed.
@@ -100,6 +101,7 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
 - `TelemetryFile` and the hook's capturing state are initialized via config; the GUI writes changed settings back with a batched save (`begin_save_session` / `end_save_session`).
 
 ### Notes / known quirks
+- Capture session folders are created recursively (`data\<timestamp>-<session>\`) when capture starts. If folder creation or file opening fails, the error is logged instead of passing a null stream to `fwrite`.
 - `updateSettings()` multiplies the GUI `captureDepth` flag by 2 (so enabling depth capture yields `captureDepth == 2`). Each frame prefers the float `RealDepthTexture` candidate; if none was cleared (for example, the game only issues one `ClearRenderTargetView` call per frame), it falls back to the depth-stencil buffer (`DepthBuffer`) so capture still proceeds instead of logging "Depth or Render buffer not grabbed" indefinitely. The log reports which source was used.
 - `SaveSettings()` persists only a subset of settings (FPS, seconds between snapshots, depth, telemetry, log level); image folder/name/format are read-only from the config file.
 - `discarded-code.cpp` contains abandoned experiments (DirectInput8 hooking and older texture-capture code) and is not part of the active flow.
