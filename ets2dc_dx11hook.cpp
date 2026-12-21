@@ -83,20 +83,15 @@ namespace ets2dc_dx11hook
     void init()
     {
         PLOGI << "Hooking DX11";
-        do
-        {
-            kiero::Status::Enum status = kiero::init(kiero::RenderType::D3D11);
 
-            if (status == kiero::Status::NotSupportedError) {
-                PLOGE << "Kiero DX11 Not supported, check kiero.h, DX11 not hooked";
-                break;
-            }
+        kiero::Status::Enum status = kiero::init(kiero::RenderType::D3D11);
 
-            if (status == kiero::Status::Success)
-            {
-                init_hook = true;
-            }
-        } while (!init_hook);
+        if (status != kiero::Status::Success) {
+            PLOGE << "Kiero DX11 initialization failed (status " << (int)status << "), check kiero.h (KIERO_INCLUDE_D3D11 / KIERO_USE_MINHOOK), DX11 not hooked";
+            return;
+        }
+
+        init_hook = true;
 
         if (init_hook)
         {

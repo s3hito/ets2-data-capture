@@ -45,7 +45,7 @@ class ETS2Hook
 	ID3D11Texture2D *pScreenshotTexture = nullptr, *pLastScreenshotTexture = nullptr;
 	ID3D11Texture2D *pDepthTexture = nullptr, *pLastDepthTexture = nullptr;
 	
-	HWND outputWindow;
+	HWND outputWindow = nullptr;
 
 	bool simulate;
 	bool inputCaptured;
@@ -68,7 +68,7 @@ class ETS2Hook
 	std::wstring snapshotId;
 
 	// ImGui Stuff	
-	bool imGuiDrawEnabled;
+	bool imGuiDrawEnabled = false;
 	void initImGui(IDXGISwapChain* pSwapChain, ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext);
 	void shutdownImGui();
 	void renderImGui();

@@ -196,6 +196,10 @@ void ETS2Hook::initInput()
 
 void ETS2Hook::shutdownInput()
 {
+	if (outputWindow == nullptr || ETS2_hWndProc == nullptr) {
+		return;
+	}
+
 	std::cout << "Unhooking ETS2 window input" << std::endl;	
 	SetWindowLongPtr(outputWindow, GWLP_WNDPROC, (LONG_PTR)ETS2_hWndProc);
 	pThis = nullptr;

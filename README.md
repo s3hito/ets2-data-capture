@@ -28,6 +28,7 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
      - `111` → `ClearRenderTargetView`
      - `114` → `ClearDepthStencilView`
    - `ETS2Hook` (in `ETS2Hook.cpp`) is the singleton that implements all hook behavior, capture state machine, ImGui rendering and input interception.
+   - **kiero configuration:** `kiero/kiero.h` must have `KIERO_INCLUDE_D3D11 1` and `KIERO_USE_MINHOOK 1`. If either is `0`, `kiero::init(D3D11)` fails with `NotSupportedError` (logged as `Kiero DX11 initialization failed... DX11 not hooked`) and no hooks — including the ImGui settings window — are installed. Because `kiero/` is a submodule, re-apply this edit after re-checking out or updating the submodule.
 
 3. **Frame capture pipeline**
    - While capturing, the hook tracks render/depth textures from the game's draw calls:
@@ -103,6 +104,7 @@ The DLL is automatically loaded by the game via the official SCS Telemetry SDK p
 - `SaveSettings()` persists only a subset of settings (FPS, seconds between snapshots, depth, telemetry, log level); image folder/name/format are read-only from the config file.
 - `discarded-code.cpp` contains abandoned experiments (DirectInput8 hooking and older texture-capture code) and is not part of the active flow.
 - `log.h` provides legacy debug console helpers (`DEBUG_INIT`, `DEBUG_PRINT`) that are unused by the main flow.
+- `imGuiDrawEnabled` starts as `false`; the overlay is toggled at runtime with the shortcut (and only renders while the game is paused). `ETS2Hook::initInput` is only reached after kiero binds `Present` and the first present triggers `ETS2Hook::Init`.
 
 ---
 
