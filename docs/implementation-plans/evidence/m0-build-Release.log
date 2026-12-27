@@ -1,6 +1,6 @@
 ﻿
 C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppBuild.targets(517,5): warning MSB8029: The Intermediate directory or Output directory cannot reside under the Temporary directory as it could lead to issues with incremental build. [C:\Users\hiro\Documents\Python projects\hupv_project\ets2-data-capture\ETS2DataCapture.vcxproj]
-  stage_kiero: staged kiero 35d4e4f7510f9123646f759beede172d22a85650 and MinHook 8fda4f5481fed5797dc2651cd91e238e9b3928c6 into C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\obj\kiero_stage (KIERO_INCLUDE_D3D11=1, KIERO_USE_MINHOOK=1)
+  stage_kiero: staged kiero 35d4e4f7510f9123646f759beede172d22a85650 and MinHook 8fda4f5481fed5797dc2651cd91e238e9b3928c6 into C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\obj\kiero_stage (KIERO_INCLUDE_D3D11=1, KIERO_USE_MINHOOK=1)
   capture_writers.cpp
   config.cpp
   dllmain.cpp
@@ -26,12 +26,12 @@ C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v160\
   hde64.c
   hook.c
   trampoline.c
-     Creating library C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\ETS2DataCapture.lib and object C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\ETS2DataCapture.exp
+     Creating library C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\ETS2DataCapture.lib and object C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\ETS2DataCapture.exp
   Generating code
   Previous IPDB not found, fall back to full compilation.
-  All 5359 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  All 5795 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
   Finished generating code
-  ETS2DataCapture.vcxproj -> C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\ETS2DataCapture.dll
+  ETS2DataCapture.vcxproj -> C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\ETS2DataCapture.dll
 C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppBuild.targets(517,5): warning MSB8029: The Intermediate directory or Output directory cannot reside under the Temporary directory as it could lead to issues with incremental build. [C:\Users\hiro\Documents\Python projects\hupv_project\ets2-data-capture\tests\CaptureWriterTests.vcxproj]
   capture_writers.cpp
   dx11_view_layout.cpp
@@ -40,19 +40,32 @@ C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v160\
   independent_reader.cpp
   Generating code
   Previous IPDB not found, fall back to full compilation.
-  All 1688 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  All 1997 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
   Finished generating code
-  CaptureWriterTests.vcxproj -> C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\CaptureWriterTests.exe
+  CaptureWriterTests.vcxproj -> C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\CaptureWriterTests.exe
+C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppBuild.targets(517,5): warning MSB8029: The Intermediate directory or Output directory cannot reside under the Temporary directory as it could lead to issues with incremental build. [C:\Users\hiro\Documents\Python projects\hupv_project\ets2-data-capture\tests\AdapterIntegrationTests.vcxproj]
+  TextureBuffer.cpp
+  capture_writers.cpp
+  dx11_view_layout.cpp
+  session_metadata.cpp
+  adapter_integration_tests.cpp
+  independent_reader.cpp
+  Generating code
+  Previous IPDB not found, fall back to full compilation.
+  All 1760 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  Finished generating code
+  AdapterIntegrationTests.vcxproj -> C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\AdapterIntegrationTests.exe
 
 build: Release|x64 OK
-build: DLL=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\ETS2DataCapture.dll
-build: tests=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\CaptureWriterTests.exe
-build: staged kiero=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\obj\kiero_stage
+build: DLL=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\ETS2DataCapture.dll
+build: tests=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\CaptureWriterTests.exe
+build: adapter_tests=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\bin\AdapterIntegrationTests.exe
+build: staged kiero=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\obj\kiero_stage
 build: staged kiero pinned=35d4e4f7510f9123646f759beede172d22a85650
 build: effective flags KIERO_INCLUDE_D3D11=1 KIERO_USE_MINHOOK=1
-build: include trace verified - kiero.h from C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\obj\kiero_stage\kiero.h (plus MinHook.h from staged tree)
+build: include trace verified - kiero.h from C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\obj\kiero_stage\kiero.h (plus MinHook.h from staged tree)
 build: exports verified - exactly scs_telemetry_init and scs_telemetry_shutdown
-build: export report=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\exports-Release.log
-build: log=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\build-Release-full.log
-build: concise log=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\build-Release.log
+build: export report=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\exports-Release.log
+build: log=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\build-Release-full.log
+build: concise log=C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Release\build-Release.log
 build: deployment disabled, no plugin install and no kiero submodule diff

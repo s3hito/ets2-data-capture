@@ -38,46 +38,64 @@ $WorkDir = [System.IO.Path]::GetFullPath($WorkDir)
 $ConfigDir = Join-Path $WorkDir $Configuration
 $OutDir = Join-Path $ConfigDir 'bin\'
 $IntDir = Join-Path $ConfigDir 'obj\'
-if (-not $LogPath) {
-    $LogPath = Join-Path $ConfigDir ("tests-build-$Configuration.log")
-}
-$LogPath = [System.IO.Path]::GetFullPath($LogPath)
 New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
 
-$argsList = @(
-    (Join-Path $RepoRoot 'tests\CaptureWriterTests.vcxproj'),
-    "/p:Configuration=$Configuration",
-    '/p:Platform=x64',
-    "/p:OutDir=$OutDir",
-    "/p:IntDir=$IntDir",
-    '/m:1',
-    '/v:minimal',
-    '/nologo'
-)
-& $MSBuildPath @argsList *> $LogPath
-$BuildExit = $LASTEXITCODE
-Get-Content -LiteralPath $LogPath | ForEach-Object { Write-Host $_ }
-if ($BuildExit -ne 0) {
-    Fail "test project build failed with exit code $BuildExit; log: $LogPath"
-}
-
-$ExePath = Join-Path $OutDir 'CaptureWriterTests.exe'
-if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
-    Fail "test executable missing: $ExePath"
-}
-
-$testArgs = @('--golden-dir', (Join-Path $RepoRoot 'tests\fixtures\legacy'))
+$cpuArgs = @('--golden-dir', (Join-Path $RepoRoot 'tests\fixtures\legacy'))
 if ($Session12Dir) {
-    $testArgs += @('--session12-dir', $Session12Dir)
+    $cpuArgs += @('--session12-dir', $Session12Dir)
 }
 
-$TestLogPath = Join-Path $ConfigDir ("tests-$Configuration.log")
-$TestOutput = @(& $ExePath @testArgs 2>&1 | ForEach-Object { $_.ToString() })
-$TestExit = $LASTEXITCODE
-foreach ($line in $TestOutput) { Write-Host $line }
-Set-Content -LiteralPath $TestLogPath -Value $TestOutput -Encoding UTF8
-if ($TestExit -ne 0) {
-    Fail "CaptureWriterTests failed with exit code $TestExit; log: $TestLogPath"
+$Suites = @(
+    @{
+        Name = 'CaptureWriterTests'
+        Project = (Join-Path $RepoRoot 'tests\CaptureWriterTests.vcxproj')
+        Exe = 'CaptureWriterTests.exe'
+        BuildLog = if ($LogPath) { $LogPath } else { Join-Path $ConfigDir ("tests-build-$Configuration.log") }
+        RunLog = Join-Path $ConfigDir ("tests-$Configuration.log")
+        Args = $cpuArgs
+    },
+    @{
+        Name = 'AdapterIntegrationTests'
+        Project = (Join-Path $RepoRoot 'tests\AdapterIntegrationTests.vcxproj')
+        Exe = 'AdapterIntegrationTests.exe'
+        BuildLog = Join-Path $ConfigDir ("adapter-tests-build-$Configuration.log")
+        RunLog = Join-Path $ConfigDir ("adapter-tests-$Configuration.log")
+        Args = @()
+    }
+)
+
+foreach ($suite in $Suites) {
+    $buildLog = [System.IO.Path]::GetFullPath($suite.BuildLog)
+    $runLog = [System.IO.Path]::GetFullPath($suite.RunLog)
+    $msbuildArgs = @(
+        $suite.Project,
+        "/p:Configuration=$Configuration",
+        '/p:Platform=x64',
+        "/p:OutDir=$OutDir",
+        "/p:IntDir=$IntDir",
+        '/m:1',
+        '/v:minimal',
+        '/nologo'
+    )
+    & $MSBuildPath @msbuildArgs *> $buildLog
+    $buildExit = $LASTEXITCODE
+    Get-Content -LiteralPath $buildLog | ForEach-Object { Write-Host $_ }
+    if ($buildExit -ne 0) {
+        Fail "$($suite.Name) build failed with exit code $buildExit; log: $buildLog"
+    }
+
+    $exePath = Join-Path $OutDir $suite.Exe
+    if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+        Fail "$($suite.Name) executable missing: $exePath"
+    }
+
+    $output = @(& $exePath @($suite.Args) 2>&1 | ForEach-Object { $_.ToString() })
+    $exitCode = $LASTEXITCODE
+    foreach ($line in $output) { Write-Host $line }
+    Set-Content -LiteralPath $runLog -Value $output -Encoding UTF8
+    if ($exitCode -ne 0) {
+        Fail "$($suite.Name) failed with exit code $exitCode; log: $runLog"
+    }
+    Write-Host "test: $($suite.Name) log=$runLog"
 }
-Write-Host "test: log=$TestLogPath"
 exit 0

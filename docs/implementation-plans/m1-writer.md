@@ -37,3 +37,15 @@ Keep ETS2Hook.cpp selection, timing and fallback unchanged. Limit the adapter to
 - [x] `ETS2Hook::saveBuffer()` checks every `CaptureResult` through CPU-only `writeSnapshotOutputs` and reports failed snapshot stage/stream/code/message accurately; regression test covers sidecar/color/depth failure propagation and hook skipping on metadata failure.
 - [x] Removed unused `TakeScreenshot1()` swap-chain capture bypass path (no sidecar workflow) from `ETS2Hook.h/.cpp`.
 - [x] Updated checklists, evidence and current-state; documented combined M0+M1 commit deviation without rewriting history.
+
+## Follow-up review round 2
+
+- [x] Existing sidecar metadata is loaded/validated on reopen (`SessionSidecar::reset`) or refused without truncation; regression tests cover restart/reopen, malformed/old-schema/non-file refusal.
+- [x] TextureBuffer constructor no longer shadows member `type`; staging/map failures set `type=Invalid`/`valid=false` and release staging texture; `TakeScreenshot2` checks `valid && type != Invalid`; injected staging/mapping failure tests added.
+- [x] Removed post-enqueue/delete premature success logs in `TakeScreenshot2`; enqueue rejection is handled safely; worker is sole source of actual save success/failure logs.
+- [x] Duplicate snapshot identifiers rejected with `DuplicateSnapshotId` across profile changes and after reopen; loader rejects duplicate profile/snapshot ids; tests verify no stale profile selected.
+- [x] Sidecar schema v2 includes `orientation_confirmation` (`configured`/`unverified`) to distinguish configured orientation from independently live-confirmed orientation; `validation_status` documented as codec/layout validation only.
+- [x] Sidecar persistence improved: same-profile snapshots append incrementally (O(1) bytes) instead of copying/reserializing accumulated document; 300-snapshot regression benchmark (~1.6s local, `<10s` guard) plus reopen/append; profile changes still rewrite full document (documented limit).
+- [x] Added `tests/AdapterIntegrationTests.vcxproj` using software D3D11 WARP to exercise actual `TextureBuffer` staging -> `writeSnapshotOutputs` -> filesystem/sidecar and injected staging/map failures.
+- [x] Removed obsolete commented-out texture-type detection from `TextureBuffer.cpp`.
+- [ ] Fresh in-game RGB/DP verification + sidecar consistency and independent DR check: **open/blocked** — ETS2 installation and old plugin DLL exist, but no interactive live run was performed and the installation was not modified per verification rules; DR remains unverified.

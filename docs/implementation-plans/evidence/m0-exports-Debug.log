@@ -1,6 +1,6 @@
 ﻿DLL export comparison
-DLL: C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Debug\bin\ETS2DataCapture.dll
-SHA256: 720DB08BB41862BC4CCDB4086FCB7949209A3CC7FD7B6D97BB22302A0C1CAB1E
+DLL: C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Debug\bin\ETS2DataCapture.dll
+SHA256: 0630FA7C564BE76AF6D120EAFF0E839B29E241C31B26C20D03F47B4D881C0F85
 dumpbin exit: 0
 Expected exports: scs_telemetry_init, scs_telemetry_shutdown
 Observed exports: scs_telemetry_init, scs_telemetry_shutdown
@@ -8,7 +8,7 @@ Result: PASS
 
 --- dumpbin /EXPORTS output ---
 
-Dump of file C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Debug\bin\ETS2DataCapture.dll
+Dump of file C:\Users\hiro\AppData\Local\Temp\opencode\ets2-round2-final\Debug\bin\ETS2DataCapture.dll
 
 File Type: DLL
 
@@ -23,8 +23,8 @@ File Type: DLL
 
     ordinal hint RVA      name
 
-          1    0 0010BDC1 scs_telemetry_init = @ILT+19900(scs_telemetry_init)
-          2    1 0010DC11 scs_telemetry_shutdown = @ILT+27660(scs_telemetry_shutdown)
+          1    0 001131A9 scs_telemetry_init = @ILT+20900(scs_telemetry_init)
+          2    1 001151D4 scs_telemetry_shutdown = @ILT+29135(scs_telemetry_shutdown)
 
   Summary
 
@@ -32,10 +32,10 @@ File Type: DLL
        12000 .data
         8000 .idata
         1000 .msvcjmc
-       19000 .pdata
-       96000 .rdata
+       1A000 .pdata
+       99000 .rdata
         5000 .reloc
         1000 .rsrc
-      225000 .text
-      106000 .textbss
+      235000 .text
+      10D000 .textbss
         1000 .tls

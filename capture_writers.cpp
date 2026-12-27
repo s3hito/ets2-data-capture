@@ -212,16 +212,19 @@ void FillMetadata(StreamMetadata& metadata, const char* stream, const std::strin
 		metadata.applied_transform = "reverse-rows";
 		metadata.output_origin = "top-left";
 		metadata.validation_status = "verified";
+		metadata.orientation_confirmation = "configured";
 	}
 	else if (orientation == SourceOrientation::TopDown) {
 		metadata.applied_transform = "none";
 		metadata.output_origin = "top-left";
 		metadata.validation_status = "verified";
+		metadata.orientation_confirmation = "configured";
 	}
 	else {
 		metadata.applied_transform = "none";
 		metadata.output_origin = "unknown";
 		metadata.validation_status = "unverified";
+		metadata.orientation_confirmation = "unverified";
 	}
 }
 
@@ -326,6 +329,7 @@ const char* captureErrorName(CaptureErrorCode code)
 	case CaptureErrorCode::ExplicitImportProfileRequired: return "explicit_import_profile_required";
 	case CaptureErrorCode::InvalidImportProfile: return "invalid_import_profile";
 	case CaptureErrorCode::ImportProfileMismatch: return "import_profile_mismatch";
+	case CaptureErrorCode::DuplicateSnapshotId: return "duplicate_snapshot_id";
 	case CaptureErrorCode::SnapshotNotInSidecar: return "snapshot_not_in_sidecar";
 	case CaptureErrorCode::StreamNotInSidecar: return "stream_not_in_sidecar";
 	case CaptureErrorCode::InvalidSidecar: return "invalid_sidecar";

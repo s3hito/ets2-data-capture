@@ -4,6 +4,12 @@
 #include "capture_writers.h"
 #include "dx11_view_layout.h"
 
+struct TextureBufferStagingOps {
+	HRESULT (*createTexture)(ID3D11Device*, const D3D11_TEXTURE2D_DESC*, ID3D11Texture2D**) = nullptr;
+	void (*copyResource)(ID3D11DeviceContext*, ID3D11Texture2D*, ID3D11Texture2D*) = nullptr;
+	HRESULT (*map)(ID3D11DeviceContext*, ID3D11Texture2D*, D3D11_MAPPED_SUBRESOURCE*) = nullptr;
+};
+
 class TextureBuffer
 {
 	std::vector<uint8_t> data;
@@ -35,7 +41,8 @@ public:
 	bool valid;
 
 	TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* origTexture,
-		Type textureType, const ets2dc_capture::CapturedView& view, ets2dc_capture::SourceOrientation orientation);
+		Type textureType, const ets2dc_capture::CapturedView& view, ets2dc_capture::SourceOrientation orientation,
+		const TextureBufferStagingOps* stagingOps = nullptr);
 	~TextureBuffer();
 
 	ets2dc_capture::CaptureResult analyze(ets2dc_capture::StreamMetadata& metadata,

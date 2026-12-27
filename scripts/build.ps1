@@ -94,6 +94,10 @@ $TestExePath = Join-Path $OutDir 'CaptureWriterTests.exe'
 if (-not (Test-Path -LiteralPath $TestExePath -PathType Leaf)) {
     Fail "expected test executable not produced: $TestExePath"
 }
+$AdapterTestExePath = Join-Path $OutDir 'AdapterIntegrationTests.exe'
+if (-not (Test-Path -LiteralPath $AdapterTestExePath -PathType Leaf)) {
+    Fail "expected adapter integration test executable not produced: $AdapterTestExePath"
+}
 
 $StageDir = [System.IO.Path]::GetFullPath((Join-Path $IntDir 'kiero_stage'))
 $StagedHeader = Join-Path $StageDir 'kiero.h'
@@ -157,6 +161,7 @@ $SummaryLines = @(
     "build: $Configuration|x64 OK",
     "build: DLL=$DllPath",
     "build: tests=$TestExePath",
+    "build: adapter_tests=$AdapterTestExePath",
     "build: staged kiero=$StageDir",
     "build: staged kiero pinned=$KieroPin",
     "build: effective flags KIERO_INCLUDE_D3D11=1 KIERO_USE_MINHOOK=1",

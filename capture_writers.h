@@ -69,7 +69,7 @@ namespace ets2dc_capture {
 constexpr const char* kWriterRevision = "ets2dc-capture-writer/1.0";
 constexpr const char* kSessionSidecarFileName = "writer-session.json";
 constexpr const char* kSessionSidecarSchema = "ets2dc.writer-session";
-constexpr int kSessionSidecarSchemaVersion = 1;
+constexpr int kSessionSidecarSchemaVersion = 2;
 
 enum class SourceOrientation {
 	TopDown,
@@ -118,6 +118,7 @@ enum class CaptureErrorCode {
 	ExplicitImportProfileRequired,
 	InvalidImportProfile,
 	ImportProfileMismatch,
+	DuplicateSnapshotId,
 	SnapshotNotInSidecar,
 	StreamNotInSidecar,
 	InvalidSidecar
@@ -142,7 +143,8 @@ struct StreamMetadata {
 	std::string input_orientation; // top-down, bottom-up, unknown
 	std::string applied_transform; // none, reverse-rows
 	std::string output_origin; // top-left, unknown
-	std::string validation_status; // verified, unverified
+	std::string validation_status; // verified (codec/layout checks only), unverified
+	std::string orientation_confirmation; // configured, unverified (live confirmation pending M3)
 
 	bool sameProfile(const StreamMetadata& other) const
 	{
@@ -150,7 +152,8 @@ struct StreamMetadata {
 			&& resource_format == other.resource_format && view_format == other.view_format
 			&& width == other.width && height == other.height && input_pitch == other.input_pitch
 			&& input_orientation == other.input_orientation && applied_transform == other.applied_transform
-			&& output_origin == other.output_origin && validation_status == other.validation_status;
+			&& output_origin == other.output_origin && validation_status == other.validation_status
+			&& orientation_confirmation == other.orientation_confirmation;
 	}
 };
 

@@ -78,8 +78,34 @@ void WriteStreamFieldsJson(std::ostringstream& os, const StreamMetadata& m,
 	os << fieldIndent << "\"input_orientation\": " << JsonString(m.input_orientation) << ",\n";
 	os << fieldIndent << "\"applied_transform\": " << JsonString(m.applied_transform) << ",\n";
 	os << fieldIndent << "\"output_origin\": " << JsonString(m.output_origin) << ",\n";
-	os << fieldIndent << "\"validation_status\": " << JsonString(m.validation_status) << "\n";
+	os << fieldIndent << "\"validation_status\": " << JsonString(m.validation_status) << ",\n";
+	os << fieldIndent << "\"orientation_confirmation\": " << JsonString(m.orientation_confirmation) << "\n";
 	os << closeIndent << "}";
+}
+
+std::string SerializeSnapshotJson(const SidecarSnapshot& s)
+{
+	std::ostringstream os;
+	os << "    {\n";
+	os << "      \"name\": " << JsonString(s.name) << ",\n";
+	os << "      \"profile_id\": " << s.profile_id;
+	if (!s.color_file.empty()) {
+		os << ",\n      \"color_file\": " << JsonString(s.color_file);
+	}
+	if (!s.depth_file.empty()) {
+		os << ",\n      \"depth_file\": " << JsonString(s.depth_file);
+	}
+	if (s.has_depth_stats) {
+		os << ",\n      \"depth_stats\": {\n";
+		os << "        \"min_value\": " << JsonNumber(s.depth_stats.min_value) << ",\n";
+		os << "        \"max_value\": " << JsonNumber(s.depth_stats.max_value) << ",\n";
+		os << "        \"finite_samples\": " << JsonNumberU64(s.depth_stats.finite_samples) << ",\n";
+		os << "        \"invalid_samples\": " << JsonNumberU64(s.depth_stats.invalid_samples) << ",\n";
+		os << "        \"no_finite_samples\": " << (s.depth_stats.no_finite_samples ? "true" : "false") << "\n";
+		os << "      }";
+	}
+	os << "\n    }";
+	return os.str();
 }
 
 std::string SerializeSidecar(const SidecarDocument& doc)
@@ -112,26 +138,7 @@ std::string SerializeSidecar(const SidecarDocument& doc)
 	os << "  ],\n";
 	os << "  \"snapshots\": [\n";
 	for (size_t i = 0; i < doc.snapshots.size(); ++i) {
-		const SidecarSnapshot& s = doc.snapshots[i];
-		os << "    {\n";
-		os << "      \"name\": " << JsonString(s.name) << ",\n";
-		os << "      \"profile_id\": " << s.profile_id;
-		if (!s.color_file.empty()) {
-			os << ",\n      \"color_file\": " << JsonString(s.color_file);
-		}
-		if (!s.depth_file.empty()) {
-			os << ",\n      \"depth_file\": " << JsonString(s.depth_file);
-		}
-		if (s.has_depth_stats) {
-			os << ",\n      \"depth_stats\": {\n";
-			os << "        \"min_value\": " << JsonNumber(s.depth_stats.min_value) << ",\n";
-			os << "        \"max_value\": " << JsonNumber(s.depth_stats.max_value) << ",\n";
-			os << "        \"finite_samples\": " << JsonNumberU64(s.depth_stats.finite_samples) << ",\n";
-			os << "        \"invalid_samples\": " << JsonNumberU64(s.depth_stats.invalid_samples) << ",\n";
-			os << "        \"no_finite_samples\": " << (s.depth_stats.no_finite_samples ? "true" : "false") << "\n";
-			os << "      }";
-		}
-		os << "\n    }" << (i + 1 < doc.snapshots.size() ? "," : "") << "\n";
+		os << SerializeSnapshotJson(doc.snapshots[i]) << (i + 1 < doc.snapshots.size() ? "," : "") << "\n";
 	}
 	os << "  ]\n";
 	os << "}\n";
@@ -140,7 +147,7 @@ std::string SerializeSidecar(const SidecarDocument& doc)
 
 CaptureResult WriteTextFile(const std::string& path, const std::string& contents)
 {
-	std::ofstream out(path, std::ios::binary | std::ios::trunc);
+	std::ofstream out(std::filesystem::u8path(path), std::ios::binary | std::ios::trunc);
 	if (!out) {
 		return MakeError(CaptureErrorCode::MetadataWriteFailed, "cannot open sidecar for writing: " + path);
 	}
@@ -152,6 +159,40 @@ CaptureResult WriteTextFile(const std::string& path, const std::string& contents
 	out.close();
 	if (!out.good()) {
 		return MakeError(CaptureErrorCode::MetadataWriteFailed, "failed closing sidecar: " + path);
+	}
+	return MakeOk();
+}
+
+CaptureResult AppendSnapshotToFile(const std::string& path, const std::string& snapshotJson)
+{
+	const std::string tail = "\n  ]\n}\n";
+	std::fstream file(std::filesystem::u8path(path), std::ios::binary | std::ios::in | std::ios::out);
+	if (!file) {
+		return MakeError(CaptureErrorCode::MetadataWriteFailed, "cannot open existing sidecar for append: " + path);
+	}
+	file.seekg(0, std::ios::end);
+	const std::streamoff size = file.tellg();
+	if (size < static_cast<std::streamoff>(tail.size())) {
+		return MakeError(CaptureErrorCode::MetadataWriteFailed, "existing sidecar is too short to append: " + path);
+	}
+	file.seekg(size - static_cast<std::streamoff>(tail.size()), std::ios::beg);
+	std::string ending(tail.size(), '\0');
+	file.read(&ending[0], static_cast<std::streamsize>(tail.size()));
+	if (!file || ending != tail) {
+		return MakeError(CaptureErrorCode::MetadataWriteFailed, "existing sidecar has unexpected trailing layout: " + path);
+	}
+	file.clear();
+	file.seekp(size - static_cast<std::streamoff>(tail.size()), std::ios::beg);
+	const std::string payload = ",\n" + snapshotJson + tail;
+	file.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+	file.flush();
+	bool ok = file.good();
+	file.close();
+	if (file.fail()) ok = false;
+	if (!ok) {
+		std::error_code ec;
+		std::filesystem::resize_file(std::filesystem::u8path(path), static_cast<std::uintmax_t>(size), ec);
+		return MakeError(CaptureErrorCode::MetadataWriteFailed, "failed appending snapshot to sidecar: " + path);
 	}
 	return MakeOk();
 }
@@ -400,7 +441,8 @@ bool ParseStreamJson(const JsonValue& obj, StreamMetadata& out, std::string& err
 		|| !GetString(obj, "input_orientation", out.input_orientation)
 		|| !GetString(obj, "applied_transform", out.applied_transform)
 		|| !GetString(obj, "output_origin", out.output_origin)
-		|| !GetString(obj, "validation_status", out.validation_status)) {
+		|| !GetString(obj, "validation_status", out.validation_status)
+		|| !GetString(obj, "orientation_confirmation", out.orientation_confirmation)) {
 		error = "stream metadata missing required field";
 		return false;
 	}
@@ -448,11 +490,38 @@ CaptureResult SessionSidecar::reset(const std::string& session_directory)
 	if (session_directory.empty()) {
 		return MakeError(CaptureErrorCode::InvalidData, "session directory is empty");
 	}
-	session_directory_ = session_directory;
 	std::filesystem::path dir = std::filesystem::u8path(session_directory);
-	file_path_ = (dir / kSessionSidecarFileName).u8string();
+	const std::string newPath = (dir / kSessionSidecarFileName).u8string();
+	if (std::filesystem::exists(std::filesystem::u8path(newPath))) {
+		if (!std::filesystem::is_regular_file(std::filesystem::u8path(newPath))) {
+			return MakeError(CaptureErrorCode::MetadataReadFailed,
+				"existing sidecar path is not a regular file: " + newPath);
+		}
+		SidecarDocument existing;
+		CaptureResult loaded = loadSessionSidecar(newPath, existing);
+		if (!loaded.ok()) {
+			return loaded;
+		}
+		if (existing.writer_revision != kWriterRevision) {
+			return MakeError(CaptureErrorCode::InvalidSidecar,
+				"existing sidecar writer_revision '" + existing.writer_revision
+				+ "' is incompatible with '" + kWriterRevision + "': " + newPath);
+		}
+		session_directory_ = session_directory;
+		file_path_ = newPath;
+		profiles_ = std::move(existing.profiles);
+		snapshots_ = std::move(existing.snapshots);
+		snapshot_names_.clear();
+		for (const SidecarSnapshot& snapshot : snapshots_) {
+			snapshot_names_.insert(snapshot.name);
+		}
+		return MakeOk();
+	}
+	session_directory_ = session_directory;
+	file_path_ = newPath;
 	profiles_.clear();
 	snapshots_.clear();
+	snapshot_names_.clear();
 	return MakeOk();
 }
 
@@ -472,12 +541,13 @@ CaptureResult SessionSidecar::prepareSnapshot(const std::string& snapshot_name,
 	if (snapshot_name.empty()) {
 		return MakeError(CaptureErrorCode::InvalidData, "snapshot name is empty");
 	}
-
-	std::vector<SidecarProfile> profiles = profiles_;
-	std::vector<SidecarSnapshot> snapshots = snapshots_;
+	if (snapshot_names_.count(snapshot_name) != 0) {
+		return MakeError(CaptureErrorCode::DuplicateSnapshotId,
+			"duplicate snapshot identifier in session sidecar: " + snapshot_name);
+	}
 
 	int profileId = -1;
-	for (const SidecarProfile& p : profiles) {
+	for (const SidecarProfile& p : profiles_) {
 		const bool colorMatch = (color == nullptr) ? !p.streams.has_color
 			: (p.streams.has_color && SameStreamLayout(p.streams.color, *color));
 		const bool depthMatch = (depth == nullptr) ? !p.streams.has_depth
@@ -487,19 +557,13 @@ CaptureResult SessionSidecar::prepareSnapshot(const std::string& snapshot_name,
 			break;
 		}
 	}
-	if (profileId < 0) {
-		SidecarProfile profile;
-		profile.id = static_cast<int>(profiles.size());
-		if (color != nullptr) {
-			profile.streams.has_color = true;
-			profile.streams.color = *color;
+
+	const bool newProfile = (profileId < 0);
+	if (newProfile) {
+		profileId = profiles_.empty() ? 0 : (profiles_.back().id + 1);
+		for (const SidecarProfile& p : profiles_) {
+			if (p.id >= profileId) profileId = p.id + 1;
 		}
-		if (depth != nullptr) {
-			profile.streams.has_depth = true;
-			profile.streams.depth = *depth;
-		}
-		profileId = profile.id;
-		profiles.push_back(profile);
 	}
 
 	SidecarSnapshot snapshot;
@@ -513,6 +577,32 @@ CaptureResult SessionSidecar::prepareSnapshot(const std::string& snapshot_name,
 			snapshot.depth_stats = *depth_stats;
 		}
 	}
+
+	if (!newProfile && !snapshots_.empty()) {
+		// Common path: append only the new snapshot object in O(1) bytes without
+		// copying or reserializing prior profiles/snapshots.
+		CaptureResult append = AppendSnapshotToFile(file_path_, SerializeSnapshotJson(snapshot));
+		if (!append.ok()) return append;
+		snapshots_.push_back(snapshot);
+		snapshot_names_.insert(snapshot_name);
+		return MakeOk();
+	}
+
+	std::vector<SidecarProfile> profiles = profiles_;
+	if (newProfile) {
+		SidecarProfile profile;
+		profile.id = profileId;
+		if (color != nullptr) {
+			profile.streams.has_color = true;
+			profile.streams.color = *color;
+		}
+		if (depth != nullptr) {
+			profile.streams.has_depth = true;
+			profile.streams.depth = *depth;
+		}
+		profiles.push_back(profile);
+	}
+	std::vector<SidecarSnapshot> snapshots = snapshots_;
 	snapshots.push_back(snapshot);
 
 	SidecarDocument doc;
@@ -526,6 +616,7 @@ CaptureResult SessionSidecar::prepareSnapshot(const std::string& snapshot_name,
 
 	profiles_.swap(profiles);
 	snapshots_.swap(snapshots);
+	snapshot_names_.insert(snapshot_name);
 	return MakeOk();
 }
 
@@ -668,20 +759,25 @@ CaptureResult loadSessionSidecar(const std::string& sidecar_path, SidecarDocumen
 		return MakeError(CaptureErrorCode::InvalidSidecar, "sidecar missing profiles/snapshots arrays");
 	}
 
+	std::unordered_set<int> profileIds;
 	for (const JsonValue& pv : profilesValue->array) {
 		if (pv.type != JsonValue::Type::Object) {
 			return MakeError(CaptureErrorCode::InvalidSidecar, "profile entry is not an object");
 		}
 		double id = 0;
-		if (!GetNumber(pv, "id", id)) {
-			return MakeError(CaptureErrorCode::InvalidSidecar, "profile missing id");
+		if (!GetNumber(pv, "id", id) || id < 0 || id > 2147483647.0) {
+			return MakeError(CaptureErrorCode::InvalidSidecar, "profile missing/invalid id");
+		}
+		SidecarProfile profile;
+		profile.id = static_cast<int>(id);
+		if (!profileIds.insert(profile.id).second) {
+			return MakeError(CaptureErrorCode::InvalidSidecar,
+				"duplicate profile id in sidecar: " + std::to_string(profile.id));
 		}
 		const JsonValue* streams = pv.Find("streams");
 		if (!streams || streams->type != JsonValue::Type::Object) {
 			return MakeError(CaptureErrorCode::InvalidSidecar, "profile missing streams object");
 		}
-		SidecarProfile profile;
-		profile.id = static_cast<int>(id);
 		std::string streamError;
 		if (const JsonValue* color = streams->Find("color")) {
 			if (!ParseStreamJson(*color, profile.streams.color, streamError)) {
@@ -697,19 +793,32 @@ CaptureResult loadSessionSidecar(const std::string& sidecar_path, SidecarDocumen
 			profile.streams.depth.stream = "depth";
 			profile.streams.has_depth = true;
 		}
+		if (!profile.streams.has_color && !profile.streams.has_depth) {
+			return MakeError(CaptureErrorCode::InvalidSidecar, "profile has no streams");
+		}
 		out.profiles.push_back(profile);
 	}
 
+	std::unordered_set<std::string> snapshotNames;
 	for (const JsonValue& sv : snapshotsValue->array) {
 		if (sv.type != JsonValue::Type::Object) {
 			return MakeError(CaptureErrorCode::InvalidSidecar, "snapshot entry is not an object");
 		}
 		SidecarSnapshot snapshot;
 		double profileId = 0;
-		if (!GetString(sv, "name", snapshot.name) || !GetNumber(sv, "profile_id", profileId)) {
-			return MakeError(CaptureErrorCode::InvalidSidecar, "snapshot missing name/profile_id");
+		if (!GetString(sv, "name", snapshot.name) || snapshot.name.empty()
+			|| !GetNumber(sv, "profile_id", profileId) || profileId < 0 || profileId > 2147483647.0) {
+			return MakeError(CaptureErrorCode::InvalidSidecar, "snapshot missing/invalid name/profile_id");
 		}
 		snapshot.profile_id = static_cast<int>(profileId);
+		if (!snapshotNames.insert(snapshot.name).second) {
+			return MakeError(CaptureErrorCode::InvalidSidecar,
+				"duplicate snapshot identifier in sidecar: " + snapshot.name);
+		}
+		if (profileIds.count(snapshot.profile_id) == 0) {
+			return MakeError(CaptureErrorCode::InvalidSidecar,
+				"snapshot references missing profile id " + std::to_string(snapshot.profile_id));
+		}
 		GetString(sv, "color_file", snapshot.color_file);
 		GetString(sv, "depth_file", snapshot.depth_file);
 		if (const JsonValue* stats = sv.Find("depth_stats")) {

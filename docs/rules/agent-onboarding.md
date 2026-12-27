@@ -33,7 +33,7 @@ Run from the repo root in PowerShell.
 | Real build/install | Open `ETS2DataCapture.sln` in Visual Studio (v142), pick `Release\|x64`, Build — see [`../../README.md`](../../README.md) |
 | Doc audit | `python "<document-repo skill dir>/scripts/audit_docs.py" --root .` |
 | Lint/format | None configured |
-| Automated tests | `CaptureWriterTests` (CPU-only x64 Debug/Release; M1 writer matrix, view descriptor/unsupported-view rejection, bounds/error codes, sidecar/profile/failure-propagation/import tests, legacy reader fixtures, optional session 12); live ETS2 remains manual |
+| Automated tests | `CaptureWriterTests` (CPU-only x64 Debug/Release; M1 writer matrix, view descriptor/unsupported-view rejection, bounds/error codes, sidecar reopen/refuse/duplicate/incremental benchmark, failure propagation/import, optional session 12) + `AdapterIntegrationTests` (D3D11 WARP software device; real `TextureBuffer` staging, staging/map failure injection, worker/filesystem/sidecar integration); live ETS2 remains manual |
 
 Strictness / environment facts:
 - **Toolset v142** (VS 2019, MSVC 14.29) and Windows 10 SDK `10.0`; C++17 for `Debug|x64` and `Release|x64`.
@@ -56,7 +56,7 @@ Strictness / environment facts:
 - Docs navigation: [`../README.md`](../README.md)
 - Build/install/run guide: [`../../README.md`](../../README.md)
 - Source: first-party C++ files in the repo root; CPU-only writer seam `capture_writers.*`, `session_metadata.*` (sidecar/import/failure helper), D3D view mapping `dx11_view_layout.*` (see [`../functionality/main.md`](../functionality/main.md))
-- Tests/harness: `tests/` (`CaptureWriterTests.vcxproj`, `independent_reader.*`, frozen historical `fixtures/legacy/`, Python golden generator)
+- Tests/harness: `tests/` (`CaptureWriterTests.vcxproj` CPU-only, `AdapterIntegrationTests.vcxproj` WARP software-D3D11 adapter integration, `independent_reader.*`, frozen historical `fixtures/legacy/`, Python golden generator)
 - Build scripts/patches/CI: `scripts/` (`stage_kiero.ps1`, `build.ps1`, `test.ps1`, `check_exports.ps1`), `patches/`, `.github/workflows/ci.yml`, evidence logs in `docs/implementation-plans/evidence/`
 - Vendored: `imgui/`, `scs_sdk_1_12/`; submodules: `kiero/` (with nested `minhook`), `plog/`, `fmt/`, `date/`, `readerwriterqueue/`
 - Active rewrite plan: [`../implementation-plans/README.md`](../implementation-plans/README.md) (evidence: [`m0-evidence.md`](../implementation-plans/m0-evidence.md), [`m1-evidence.md`](../implementation-plans/m1-evidence.md))
@@ -70,7 +70,8 @@ One MSBuild solution with the x64 DLL project and a CPU-only x64 test project (`
 | `ets2dc_dx11hook.*` | D3D11 + staged kiero/MinHook | `ETS2Hook` | Kiero init/shutdown; vtable hooks 8/23/74/111/114 |
 | `ETS2Hook.*` | D3D11 + Win32 + ImGui | `TextureBuffer`, `TelemetryFile`, `config`, `ets2dc_imgui`, `readerwriterqueue`, telemetry | Singleton hook owner: device/context, capture state machine, texture selection, input, overlay, worker thread, naming |
 | `TextureBuffer.*` + `dx11_view_layout.*` + `capture_writers.*` + `session_metadata.*` + `half.hpp` | D3D11 staging/descriptor mapping (TextureBuffer/dx11_view_layout) + CPU-only writers/sidecar | `utils`/`globals` (TextureBuffer); std/`half.hpp` (capture_writers, session_metadata); d3d11 headers only (dx11_view_layout) | Staging copy/map; RTV/DSV descriptor -> view layout; validated `.bmp`/`.depth.raw` encoders; `writer-session.json` profiles, failure reporting and import resolver |
-| `tests/CaptureWriterTests.vcxproj` + `tests/*` | CPU-only console exe (no D3D11 link) | `capture_writers.*`, `dx11_view_layout.*`, `session_metadata.*`, std | M1 writer/view-layout/failure-propagation/sidecar/import tests, independent legacy reader fixtures, optional session 12 read-only checks |
+| `tests/CaptureWriterTests.vcxproj` + `tests/*` | CPU-only console exe (no D3D11 link) | `capture_writers.*`, `dx11_view_layout.*`, `session_metadata.*`, std | M1 writer/view-layout/failure-propagation/sidecar reopen/duplicate/persistence/import tests, legacy reader fixtures, optional session 12 checks |
+| `tests/AdapterIntegrationTests.vcxproj` + `tests/adapter_integration_tests.cpp` | Software D3D11 WARP console exe (d3d11.lib, no physical GPU/game) | `TextureBuffer.*`, `dx11_view_layout.*`, `capture_writers.*`, `session_metadata.*`, `independent_reader.*`, plog/fmt/date headers | Real `TextureBuffer` -> worker helper -> filesystem/sidecar integration, staging-create/map failure injection, WARP color/DP/DR round-trips (WARP unavailable reports skip) |
 | `scripts/*`, `patches/*`, `.github/workflows/ci.yml` | PowerShell/MSBuild/CI | Git submodule pins | Pinned kiero/MinHook staging + patch, deployment-disabled builds, include-trace/flag/export checks, tests, evidence artifacts |
 | `ets2dc_telemetry.*` | SCS Telemetry SDK | SDK headers only | Event/channel registration and global `telemetry` state |
 | `TelemetryFile.*` | C++ streams | `ets2dc_telemetry.h` | `telemetry.txt` per-snapshot line writer |
@@ -120,7 +121,7 @@ Hard rules / notes:
 
 ## 8. Project layout
 - First-party source: repo-root `*.cpp` / `*.h` including CPU-only `capture_writers.*`, `session_metadata.*`, descriptor mapping `dx11_view_layout.*` (plus header-only `half.hpp`); excluded experiment: `discarded-code.cpp` (not built).
-- Tests: `tests/` — CPU-only x64 `CaptureWriterTests.vcxproj`, `independent_reader.*`, frozen historical `fixtures/legacy/`, `generate_legacy_goldens.py`; sidecar/import/failure tests use temp session dirs.
+- Tests: `tests/` — CPU-only x64 `CaptureWriterTests.vcxproj` and software-WARP `AdapterIntegrationTests.vcxproj` (built/run by `scripts/test.ps1`), `independent_reader.*`, frozen historical `fixtures/legacy/`, `generate_legacy_goldens.py`; sidecar/import/failure/adapter tests use temp session dirs. Expected: CPU `passed=58 skipped=0` (`56/2` without session 12), adapter `passed=4 skipped=0` (or skip if WARP unavailable).
 - Build tooling: `scripts/` (`stage_kiero.ps1`, `build.ps1`, `test.ps1`, `check_exports.ps1`), `patches/` (reviewed kiero flag patch), `.github/workflows/ci.yml`, retained evidence logs in `docs/implementation-plans/evidence/`.
 - Vendored: `imgui/` (Dear ImGui 1.83 WIP + DX11/Win32 backends), `scs_sdk_1_12/` (SDK headers/examples; not compiled).
 - Submodules: `kiero/` (nested `minhook`), `plog/`, `fmt/`, `date/`, `readerwriterqueue/`; kiero/MinHook sources are staged into `$(IntDir)kiero_stage` at build time.

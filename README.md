@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Configuration Releas
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Configuration Debug
 ```
 
-GPU-independent tests (M1 writer matrix, view-descriptor/unsupported-view rejection, failure propagation, bounds/error codes, sidecar/import policy, legacy reader fixtures, optional session 12 read-only check; no game/GPU needed):
+GPU-independent/software-adapter tests (CPU writer matrix, view-descriptor/unsupported-view rejection, failure propagation, bounds/error codes, sidecar reopen/duplicate/incremental persistence, import policy, legacy reader fixtures, optional session 12 read-only check, plus D3D11 WARP adapter integration tests; no physical GPU/game needed):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/test.ps1 -Configuration Debug
@@ -86,14 +86,15 @@ Default session folder: `%USERPROFILE%\Documents\ETS2DataCapture\data\<YYYYMMDD>
 |---|---|
 | `capture-0000000001.bmp` | 24-bit BGR BMP, top-down (negative height), 54-byte header, rows zero-padded to `(3*W+3)&~3` with matching header sizes (M1) |
 | `capture-0000000001.depth.raw` | 28-byte packed header (`DP` = validated D24 low-24-bit codes, `DR` = 16-bit half-float `z` bits + finite extrema/invalid counts) + payload (M1) |
-| `writer-session.json` | Versioned sidecar (schema v1) written before each accepted snapshot; per-stream source type/dimensions/pitch/orientation/transform/origin/validation status, profile records on source changes, depth stats |
+| `writer-session.json` | Versioned sidecar (schema v2) written before each accepted snapshot; per-stream source type/dimensions/pitch/orientation/transform/origin/validation status/`orientation_confirmation`, profile records on source changes, unique snapshot mappings, depth stats; reopened/validated rather than truncated when revisiting a session; same-profile snapshots append incrementally |
 | `telemetry.txt` | One `;`-separated line per snapshot, flushed after each line |
 
 Telemetry line values: snapshot name, position (3), orientation (3), linear velocity (3), angular velocity (3), linear acceleration (3), angular acceleration (3), local scale.
 
 **Data caveats (current code):**
-- Orientation config keys: `ColorOrientation=top-down` (default), `DpOrientation=bottom-up` (default corrects observed inverted DP profile once), `DrOrientation=unknown` (default stays unverified; never inherits DP). Values `top-down|bottom-up|unknown`; invalid becomes `unknown`/unverified.
-- Writers validate resource/view format, dimensions, pitch, byte span, sample count 1 and subresource 0; unsupported layouts/no-finite DR are rejected with explicit error codes and no output file. Marked output (`writer-session.json`) must not be flipped again; unmarked historical files require explicit import profile (`legacy-upright` or DP-only `legacy-inverted-dp`).
+- Orientation config keys: `ColorOrientation=top-down` (default), `DpOrientation=bottom-up` (default corrects observed inverted DP profile once), `DrOrientation=unknown` (default stays unverified; never inherits DP). Values `top-down|bottom-up|unknown`; invalid becomes `unknown`/unverified. `validation_status: verified` means offline codec/layout validation for the configured orientation; `orientation_confirmation: configured` distinguishes it from independently confirmed live orientation (M3); DR stays `unknown`/`unverified` until supported by evidence.
+- Writers validate resource/view format, dimensions, view dimension/mip/array/subresource, pitch, byte span, sample count 1; unsupported layouts/no-finite DR are rejected with explicit error codes and no output file. Marked output (`writer-session.json`) must not be flipped again; unmarked historical files require explicit import profile (`legacy-upright` or DP-only `legacy-inverted-dp`).
+- Existing `writer-session.json` metadata is loaded/validated when reopening a session; malformed/old-schema metadata is refused without truncation; duplicate snapshot identifiers are rejected; profile changes create new profile ids.
 - The orientation serializer currently emits `heading;heading;roll`; pitch is not written.
 - Historical pre-M1 BMP/DP recordings may have malformed padding/header sizes and inverted DP rows; legacy reader fixtures remain historical. Fresh live game pair/sidecar and DR validation are still pending (M3).
 - Sidecar is written before output files; failed color/depth writes are checked and logged as failed snapshots, but cross-file atomic commit/recovery and lifecycle/queue fixes are M2; `telemetry.txt` is written on the render thread before image files finish; pair by snapshot name.

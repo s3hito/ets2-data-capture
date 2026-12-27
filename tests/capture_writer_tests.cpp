@@ -338,17 +338,20 @@ void checkMetadata(const StreamMetadata& m, const std::string& stream, const std
     if (orientation == SourceOrientation::BottomUp) {
         CHECK_MSG(m.applied_transform == "reverse-rows", "bottom-up must record reverse-rows");
         CHECK_MSG(m.output_origin == "top-left", "bottom-up output origin must be top-left");
-        CHECK_MSG(m.validation_status == "verified", "known orientation must be verified");
+        CHECK_MSG(m.validation_status == "verified", "known orientation must be codec-verified");
+        CHECK_MSG(m.orientation_confirmation == "configured", "known orientation is configured, not live-confirmed");
     }
     else if (orientation == SourceOrientation::TopDown) {
         CHECK_MSG(m.applied_transform == "none", "top-down must record no transform");
         CHECK_MSG(m.output_origin == "top-left", "top-down output origin must be top-left");
-        CHECK_MSG(m.validation_status == "verified", "known orientation must be verified");
+        CHECK_MSG(m.validation_status == "verified", "known orientation must be codec-verified");
+        CHECK_MSG(m.orientation_confirmation == "configured", "known orientation is configured, not live-confirmed");
     }
     else {
         CHECK_MSG(m.applied_transform == "none", "unknown orientation must not apply a flip");
         CHECK_MSG(m.output_origin == "unknown", "unknown orientation must not acquire top-left origin");
         CHECK_MSG(m.validation_status == "unverified", "unknown orientation must stay unverified");
+        CHECK_MSG(m.orientation_confirmation == "unverified", "unknown orientation must stay unverified");
     }
 }
 
@@ -825,6 +828,7 @@ int main(int argc, char** argv)
             CHECK_MSG(metadata.applied_transform == "none", "unknown orientation transform must be none");
             CHECK_MSG(metadata.output_origin == "unknown", "unknown orientation origin must not be top-left");
             CHECK_MSG(metadata.validation_status == "unverified", "unknown orientation must be unverified");
+            CHECK_MSG(metadata.orientation_confirmation == "unverified", "unknown orientation confirmation must be unverified");
         });
     }
 
@@ -1147,15 +1151,139 @@ int main(int argc, char** argv)
 
     runner.run("sidecar.metadata_write_failure_rolls_back", [&] {
         fs::path dir = caseDir("sidecar_fail");
-        fs::create_directories(dir / kSessionSidecarFileName); // make sidecar path a directory to force open failure
         SessionSidecar sidecar;
         expectOk(sidecar.reset(dir.u8string()), "sidecar reset");
+        fs::create_directories(dir / kSessionSidecarFileName); // make sidecar path a directory to force open failure
         MappedColor mc = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
         ColorOutputInfo ci;
         expectOk(analyzeColorInput(makeColorInput(mc, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), ci), "color");
         CaptureResult result = sidecar.prepareSnapshot("snap", &ci.metadata, nullptr, nullptr, "snap.bmp", "");
         expectError(result, CaptureErrorCode::MetadataWriteFailed, "sidecar write failure");
         CHECK_MSG(sidecar.profiles().empty() && sidecar.snapshots().empty(), "failed metadata write must not commit in-memory records");
+    });
+
+    runner.run("sidecar.reopen_preserves_existing_metadata", [&] {
+        fs::path dir = caseDir("sidecar_reopen");
+        MappedColor m3 = makeColorMapped(3, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        MappedColor m4 = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        ColorOutputInfo c3, c4;
+        expectOk(analyzeColorInput(makeColorInput(m3, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), c3), "analyze3");
+        expectOk(analyzeColorInput(makeColorInput(m4, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), c4), "analyze4");
+        {
+            SessionSidecar first;
+            expectOk(first.reset(dir.u8string()), "first reset");
+            expectOk(first.prepareSnapshot("snap1", &c3.metadata, nullptr, nullptr, "snap1.bmp", ""), "first snap");
+        }
+        // Simulate a process restart / revisiting the same session directory.
+        SessionSidecar second;
+        expectOk(second.reset(dir.u8string()), "reopen existing sidecar");
+        CHECK_MSG(second.profiles().size() == 1 && second.snapshots().size() == 1, "existing metadata loaded on reopen");
+        expectOk(second.prepareSnapshot("snap2", &c4.metadata, nullptr, nullptr, "snap2.bmp", ""), "append after reopen");
+        expectError(second.prepareSnapshot("snap1", &c4.metadata, nullptr, nullptr, "dup.bmp", ""),
+            CaptureErrorCode::DuplicateSnapshotId, "duplicate after reopen");
+        SidecarDocument doc;
+        expectOk(loadSessionSidecar(second.path(), doc), "load reopened sidecar");
+        CHECK_MSG(doc.profiles.size() == 2 && doc.snapshots.size() == 2, "reopen preserved old + appended new records");
+        CHECK_MSG(doc.snapshots[0].name == "snap1" && doc.snapshots[0].profile_id == 0, "old snapshot preserved");
+        CHECK_MSG(doc.snapshots[1].name == "snap2" && doc.snapshots[1].profile_id == 1, "new snapshot mapped to new profile");
+    });
+
+    runner.run("sidecar.revisit_refuses_invalid_or_incompatible_metadata", [&] {
+        fs::path malformedDir = caseDir("sidecar_malformed");
+        fs::path malformedPath = malformedDir / kSessionSidecarFileName;
+        {
+            std::ofstream out(malformedPath, std::ios::binary);
+            out << "{ not valid sidecar json";
+        }
+        const std::vector<uint8_t> beforeMalformed = readFile(malformedPath);
+        SessionSidecar malformedSidecar;
+        CaptureResult badReset = malformedSidecar.reset(malformedDir.u8string());
+        CHECK_MSG(!badReset.ok() && badReset.code == CaptureErrorCode::InvalidSidecar,
+            "malformed existing sidecar must be refused");
+        checkBytesEqual(readFile(malformedPath), beforeMalformed, "malformed sidecar untouched");
+
+        fs::path oldSchemaDir = caseDir("sidecar_old_schema");
+        fs::path oldSchemaPath = oldSchemaDir / kSessionSidecarFileName;
+        {
+            std::ofstream out(oldSchemaPath, std::ios::binary);
+            out << "{\"schema\":\"ets2dc.writer-session\",\"schema_version\":1,\"writer_revision\":\"ets2dc-capture-writer/1.0\",\"profiles\":[],\"snapshots\":[]}\n";
+        }
+        const std::vector<uint8_t> beforeOld = readFile(oldSchemaPath);
+        SessionSidecar oldSchemaSidecar;
+        CaptureResult oldReset = oldSchemaSidecar.reset(oldSchemaDir.u8string());
+        CHECK_MSG(!oldReset.ok() && oldReset.code == CaptureErrorCode::InvalidSidecar,
+            "old schema sidecar must be refused");
+        checkBytesEqual(readFile(oldSchemaPath), beforeOld, "old schema sidecar untouched");
+
+        fs::path dirPath = caseDir("sidecar_path_is_dir");
+        fs::create_directories(dirPath / kSessionSidecarFileName);
+        SessionSidecar dirSidecar;
+        CaptureResult dirReset = dirSidecar.reset(dirPath.u8string());
+        CHECK_MSG(!dirReset.ok() && dirReset.code == CaptureErrorCode::MetadataReadFailed,
+            "non-file sidecar path must be refused");
+        CHECK_MSG(fs::is_directory(dirPath / kSessionSidecarFileName), "directory path left intact");
+    });
+
+    runner.run("sidecar.duplicate_snapshot_id_rejected_across_profile_changes", [&] {
+        fs::path dir = caseDir("sidecar_duplicate");
+        SessionSidecar sidecar;
+        expectOk(sidecar.reset(dir.u8string()), "reset");
+        MappedColor m3 = makeColorMapped(3, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        MappedColor m4 = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        ColorOutputInfo c3, c4;
+        expectOk(analyzeColorInput(makeColorInput(m3, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), c3), "analyze3");
+        expectOk(analyzeColorInput(makeColorInput(m4, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), c4), "analyze4");
+        expectOk(sidecar.prepareSnapshot("capture-0000000001", &c3.metadata, nullptr, nullptr,
+            "capture-0000000001.bmp", ""), "first snapshot");
+        const std::vector<uint8_t> before = readFile(sidecar.path());
+        expectError(sidecar.prepareSnapshot("capture-0000000001", &c4.metadata, nullptr, nullptr,
+            "capture-0000000001.bmp", ""), CaptureErrorCode::DuplicateSnapshotId,
+            "duplicate id with changed profile must be rejected");
+        checkBytesEqual(readFile(sidecar.path()), before, "duplicate rejection leaves sidecar unchanged");
+        SidecarDocument doc;
+        expectOk(loadSessionSidecar(sidecar.path(), doc), "load after duplicate rejection");
+        CHECK_MSG(doc.profiles.size() == 1 && doc.snapshots.size() == 1 && doc.snapshots[0].profile_id == 0,
+            "no stale profile/snapshot added on duplicate rejection");
+        expectOk(sidecar.prepareSnapshot("capture-0000000002", &c4.metadata, nullptr, nullptr,
+            "capture-0000000002.bmp", ""), "second unique snapshot");
+        expectError(sidecar.prepareSnapshot("capture-0000000001", &c4.metadata, nullptr, nullptr,
+            "capture-0000000001.bmp", ""), CaptureErrorCode::DuplicateSnapshotId,
+            "duplicate across profiles remains rejected");
+        expectOk(loadSessionSidecar(sidecar.path(), doc), "load final sidecar");
+        CHECK_MSG(doc.profiles.size() == 2 && doc.snapshots.size() == 2, "unique snapshot opened new profile");
+        CHECK_MSG(doc.snapshots[0].profile_id == 0 && doc.profiles[0].streams.color.width == 3,
+            "original snapshot still maps to original profile");
+        CHECK_MSG(doc.snapshots[1].profile_id == 1 && doc.profiles[1].streams.color.width == 4,
+            "new snapshot maps to new profile");
+    });
+
+    runner.run("sidecar.many_snapshots_linear_append", [&] {
+        fs::path dir = caseDir("sidecar_many");
+        SessionSidecar sidecar;
+        expectOk(sidecar.reset(dir.u8string()), "reset");
+        MappedColor mc = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        ColorOutputInfo ci;
+        expectOk(analyzeColorInput(makeColorInput(mc, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), ci), "color");
+        constexpr int kSnapshots = 300;
+        const auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < kSnapshots; ++i) {
+            std::string name = "capture-" + std::to_string(i + 1);
+            expectOk(sidecar.prepareSnapshot(name, &ci.metadata, nullptr, nullptr, name + ".bmp", ""), "many snapshot");
+        }
+        const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - start).count();
+        std::cout << "        sidecar " << kSnapshots << " same-profile snapshots: " << elapsedMs << " ms\n";
+        CHECK_MSG(elapsedMs < 10000, "300 incremental snapshots exceeded 10s guard: " << elapsedMs << " ms");
+        SidecarDocument doc;
+        expectOk(loadSessionSidecar(sidecar.path(), doc), "load many sidecar");
+        CHECK_MSG(doc.profiles.size() == 1 && doc.snapshots.size() == static_cast<size_t>(kSnapshots),
+            "many-snapshot sidecar record counts");
+        SessionSidecar reopened;
+        expectOk(reopened.reset(dir.u8string()), "reopen many sidecar");
+        expectOk(reopened.prepareSnapshot("capture-0000000301", &ci.metadata, nullptr, nullptr,
+            "capture-0000000301.bmp", ""), "append 301 after reopen");
+        expectOk(loadSessionSidecar(reopened.path(), doc), "reload many sidecar");
+        CHECK_MSG(doc.snapshots.size() == static_cast<size_t>(kSnapshots + 1), "append after reopen count");
     });
 
     runner.run("snapshot.writer_failure_propagation", [&] {
@@ -1208,8 +1336,9 @@ int main(int argc, char** argv)
             "depth failure report flags/stage");
 
         fs::path failDir = caseDir("snapshot_sidecar_fail");
-        fs::create_directories(failDir / kSessionSidecarFileName);
         SessionSidecar badSidecar;
+        expectOk(badSidecar.reset(failDir.u8string()), "reset sidecar fail dir");
+        fs::create_directories(failDir / kSessionSidecarFileName);
         int sidecarFailCalls = 0;
         SnapshotSaveHooks countingHooks;
         countingHooks.saveColor = [&](const std::string&) { sidecarFailCalls++; return CaptureResult{}; };

@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 #include "capture_writers.h"
 
@@ -61,6 +62,7 @@ private:
 	std::string file_path_;
 	std::vector<SidecarProfile> profiles_;
 	std::vector<SidecarSnapshot> snapshots_;
+	std::unordered_set<std::string> snapshot_names_;
 };
 
 CaptureResult loadSessionSidecar(const std::string& sidecar_path, SidecarDocument& out);

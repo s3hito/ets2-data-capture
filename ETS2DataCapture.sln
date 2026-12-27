@@ -7,6 +7,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ETS2DataCapture", "ETS2Data
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CaptureWriterTests", "tests\CaptureWriterTests.vcxproj", "{9C7A8E4B-2F5D-4A61-B8C3-7D9E1F2A3B4C}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AdapterIntegrationTests", "tests\AdapterIntegrationTests.vcxproj", "{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -43,6 +45,14 @@ Global
 		{9C7A8E4B-2F5D-4A61-B8C3-7D9E1F2A3B4C}.MinSizeRel|x64.Build.0 = Release|x64
 		{9C7A8E4B-2F5D-4A61-B8C3-7D9E1F2A3B4C}.RelWithDebInfo|x64.ActiveCfg = Release|x64
 		{9C7A8E4B-2F5D-4A61-B8C3-7D9E1F2A3B4C}.RelWithDebInfo|x64.Build.0 = Release|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.Debug|x64.ActiveCfg = Debug|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.Debug|x64.Build.0 = Debug|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.Release|x64.ActiveCfg = Release|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.Release|x64.Build.0 = Release|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.MinSizeRel|x64.ActiveCfg = Release|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.MinSizeRel|x64.Build.0 = Release|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.RelWithDebInfo|x64.ActiveCfg = Release|x64
+		{B4E2C7A9-5D31-4F86-A2C0-8E6F1D3B9C57}.RelWithDebInfo|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

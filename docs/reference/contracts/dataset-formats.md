@@ -59,16 +59,17 @@ Snapshot name format is `ImageFileName` (default `capture-{frame:010d}`, frame s
 
 - **DP (`writeDepthDp`):** accepts resource `D24_UNORM_S8_UINT` or `R24G8_TYPELESS` with view `D24_UNORM_S8_UINT` only; 4 bytes/pixel source, `RowPitch >= 4*W`. Strips high stencil byte and emits low 24 bits little-endian `[bits0-7,8-15,16-23]`; normalized value `raw24 / 16777215.0f` updates `min_val`/`max_val` over all pixels. Offset 28, length `28 + 3*W*H`; row permutation never changes codes or extrema.
 - **DR (`writeDepthDr`):** accepts `R16G16B16A16_FLOAT` resource+view only; 8 bytes/pixel source (`x,y,z,a` halfs), `RowPitch >= 8*W`. Copies the `z` half bits (bytes 4–5 LE) unchanged, ignoring neighboring `x/y/a`. Extrema are computed over finite `z` only; NaN/Inf values increment `invalid_samples` and their bits still remain in payload. `min_val`/`max_val` support negative-only, above-one, constant and mixed invalid inputs. If `finite_samples == 0`, codec sets `no_finite_samples=true` in stats metadata, returns `CaptureErrorCode::NoFiniteSamples`, and writes no file.
-- **Orientation:** `SourceOrientation` `top-down`/`bottom-up`/`unknown`; for each output row y verified layouts read source row y or `H-1-y` times `RowPitch`. Config keys `DpOrientation`/`DrOrientation` (defaults `bottom-up`/`unknown`) never share settings; observed legacy DP profile is corrected by reversing rows once. Output for verified layouts is top-left (`x` right, `y` down); `unknown` keeps source row order and is recorded `output_origin: "unknown"`, `validation_status: "unverified"`.
+- **Orientation:** `SourceOrientation` `top-down`/`bottom-up`/`unknown`; for each output row y known layouts read source row y or `H-1-y` times `RowPitch`. Config keys `ColorOrientation`/`DpOrientation`/`DrOrientation` (defaults `top-down`/`bottom-up`/`unknown`) never share settings; observed legacy DP profile is corrected by reversing rows once. Output for known layouts is top-left (`x` right, `y` down); `unknown` keeps source row order and is recorded `output_origin: "unknown"`, `validation_status: "unverified"`, `orientation_confirmation: "unverified"`.
+- **What `verified` means:** `validation_status: "verified"` means only that the writer validated the input layout/format/transform applied *according to the configured orientation* and passed codec checks offline. It is **not** independent live-game confirmation: known configured orientations record `orientation_confirmation: "configured"` (including the default DP `bottom-up` assumption); only M3/live-evidence work may promote an orientation to independently confirmed, while DR stays `unknown`/`unverified` until supported by evidence.
 - **View layout/subresource:** adapter inspects actual RTV/DSV descriptors (`dx11_view_layout.*`) and passes view format, view dimension, mip level, array slice/size and resolved subresource (`mip + slice * resource.MipLevels`). Only single-slice `Texture2D` at mip 0/slice 0/array size 1/subresource 0 is accepted; non-`Texture2D` fails `UnsupportedViewDimension`, mip/array/subresource violations fail `UnsupportedSubresource`.
 - **Errors/bounds:** codecs validate null pointer, zero dimensions, header overflow, short pitch, truncated final row, unsupported resource/view format or mismatch, view dimension; MSAA (`sample_count != 1`) and subresource before memory access; return `CaptureResult { code, message }` and leave no partial file on validation/write failure. Palette, projection, near/far, meter conversion are outside the writer. `ETS2Hook::saveBuffer` uses `writeSnapshotOutputs` to propagate failed sidecar/color/depth `CaptureResult`s and logs failed snapshots with stage/stream/code/message.
 
 ## Session sidecar: `writer-session.json`
-Written by `SessionSidecar::prepareSnapshot` before image/depth files; `schema: "ets2dc.writer-session"`, `schema_version: 1`, `writer_revision: "ets2dc-capture-writer/1.0"`.
+Written by `SessionSidecar::prepareSnapshot` before image/depth files; `schema: "ets2dc.writer-session"`, `schema_version: 2`, `writer_revision: "ets2dc-capture-writer/1.0"`.
 ```json
 {
   "schema": "ets2dc.writer-session",
-  "schema_version": 1,
+  "schema_version": 2,
   "writer_revision": "ets2dc-capture-writer/1.0",
   "profiles": [
     {
@@ -77,10 +78,11 @@ Written by `SessionSidecar::prepareSnapshot` before image/depth files; `schema: 
         "color": { "source_type": "R8G8B8A8_UNORM", "resource_format": "...", "view_format": "...",
                    "width": 1920, "height": 1080, "input_pitch": 7680,
                    "input_orientation": "top-down", "applied_transform": "none",
-                   "output_origin": "top-left", "validation_status": "verified" },
+                   "output_origin": "top-left", "validation_status": "verified",
+                   "orientation_confirmation": "configured" },
         "depth": { "source_type": "DP", "...": "same fields", "input_orientation": "bottom-up",
                    "applied_transform": "reverse-rows", "output_origin": "top-left",
-                   "validation_status": "verified" }
+                   "validation_status": "verified", "orientation_confirmation": "configured" }
       }
     }
   ],
@@ -92,13 +94,16 @@ Written by `SessionSidecar::prepareSnapshot` before image/depth files; `schema: 
   ]
 }
 ```
-- Every stream profile records writer revision (top-level), source type (`RGBA8/BGRA8` format or `DP`/`DR`), resource/view format names, dimensions, input pitch, input orientation, applied transform (`none`/`reverse-rows`), output origin (`top-left`/`unknown`), validation status (`verified`/`unverified`). `depth_stats` records finite/invalid counts and `no_finite_samples` (false for accepted output; rejection happens before acceptance).
-- If a source's stream presence, source type, resource/view format, dimensions, pitch, orientation, transform, origin or validation status changes within a session, `SessionSidecar` appends a **new profile record** and maps subsequent snapshots to its id; stale metadata is never reused. A metadata write error returns `MetadataWriteFailed`, leaves in-memory records unchanged, and the worker drops the snapshot without writing image/depth files.
-- Historical/unmarked recordings (including `session.json` legacy metadata without `writer-session.json`) are unmarked.
+- Every stream profile records writer revision (top-level), source type (`RGBA8/BGRA8` format or `DP`/`DR`), resource/view format names, dimensions, input pitch, input orientation, applied transform (`none`/`reverse-rows`), output origin (`top-left`/`unknown`), validation status (`verified`/`unverified`) and `orientation_confirmation` (`configured`/`unverified`; see “What `verified` means”). `depth_stats` records finite/invalid counts and `no_finite_samples` (false for accepted output; rejection happens before acceptance).
+- **Reopen/reuse:** `SessionSidecar::reset` loads and validates an existing `writer-session.json` (schema/version/writer revision/profile ids/snapshot ids/profile references) and continues appending instead of clearing/truncating it. Invalid, wrong-version, incompatible-revision or non-file existing metadata causes `InvalidSidecar`/`MetadataReadFailed` and is left untouched; directory reuse is explicitly refused rather than destroying prior captures.
+- **Duplicate identifiers:** snapshot names must be unique across the session sidecar; `prepareSnapshot` rejects a duplicate with `DuplicateSnapshotId` (no stale-profile replacement) both within a process and after reopen. Loader also rejects duplicate snapshot/profile ids.
+- **Profile changes:** if stream presence, source type, resource/view format, dimensions, pitch, orientation, transform, origin, validation or orientation-confirmation metadata changes, `SessionSidecar` appends a **new profile record** and maps subsequent snapshots to its id; stale metadata is never reused.
+- **Persistence/scalability:** first snapshot or a profile change rewrites the full document (O(n) on profile changes, rare); same-profile snapshots append only the new snapshot object at the fixed JSON tail in O(1) bytes without copying/reserializing prior snapshots. Regression benchmark `sidecar.many_snapshots_linear_append` appends 300 same-profile snapshots (measured ~1.6s locally Debug/Release; guard `<10s`) and verifies reopen+append.
+- A metadata write error returns `MetadataWriteFailed`, leaves in-memory records unchanged, and the worker drops the snapshot without writing image/depth files. Historical/unmarked recordings (including legacy `session.json` without `writer-session.json`) are unmarked.
 
 ## Marked output / import policy
 `resolveImportProfile(sidecar_path, snapshot_name, stream, source_type, explicit_profile, decision)`:
-- Sidecar exists and contains snapshot/stream: returns `apply_reverse_rows=false`, `transform="none"`, own `validation_status`, `profile="marked-sidecar"` — a second read never flips rows again. Missing snapshot/stream/source mismatch returns `SnapshotNotInSidecar`, `StreamNotInSidecar`, or `ImportProfileMismatch`; malformed sidecar returns `InvalidSidecar`.
+- Sidecar exists and contains snapshot/stream: returns `apply_reverse_rows=false`, `transform="none"`, own `validation_status`, `profile="marked-sidecar"` — a second read never flips rows again. Missing snapshot/stream/source mismatch returns `SnapshotNotInSidecar`, `StreamNotInSidecar`, or `ImportProfileMismatch`; malformed/duplicate/incompatible sidecar returns `InvalidSidecar`.
 - No sidecar (unmarked legacy file): empty `explicit_profile` returns `ExplicitImportProfileRequired`. Explicit profiles: `legacy-upright` -> no transform for any stream; `legacy-inverted-dp` -> `reverse-rows` only for `stream="depth"` + `source_type="DP"` (rejected for DR/color with `ImportProfileMismatch`); unknown profile -> `InvalidImportProfile`. Apply the resulting row transform at import once; never apply DP settings to DR.
 
 ## Telemetry file: `telemetry.txt`

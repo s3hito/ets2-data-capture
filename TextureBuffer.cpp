@@ -21,43 +21,62 @@ ets2dc_capture::PixelFormat ToPixelFormat(DXGI_FORMAT format)
 } // namespace
 
 TextureBuffer::TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* origTexture,
-	Type type, const ets2dc_capture::CapturedView& view, ets2dc_capture::SourceOrientation orientation)
-	: texture(nullptr), valid(false), type(type), view(view), orientation(orientation)
+	Type textureType, const ets2dc_capture::CapturedView& view, ets2dc_capture::SourceOrientation orientation,
+	const TextureBufferStagingOps* stagingOps)
+	: texture(nullptr), valid(false), type(textureType), view(view), orientation(orientation)
 {
 	assert(origTexture != nullptr);
 
 	origTexture->GetDesc(&desc);
-
-	//if (desc.BindFlags & D3D11_BIND_DEPTH_STENCIL)
-	//{
-	//	type = Type::Depth;
-	//}
-	//else if (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE || desc.BindFlags & D3D11_BIND_RENDER_TARGET)
-	//{
-	//	type =  Type::ScreenShot;
-	//}
 
 	desc.Usage = D3D11_USAGE_STAGING;
 	desc.BindFlags = 0;
 	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 	desc.MiscFlags = 0;
 
-	HRESULT hr = pDevice->CreateTexture2D(&desc, nullptr, &texture);
+	HRESULT hr;
+	if (stagingOps != nullptr && stagingOps->createTexture != nullptr) {
+		hr = stagingOps->createTexture(pDevice, &desc, &texture);
+	}
+	else {
+		hr = pDevice->CreateTexture2D(&desc, nullptr, &texture);
+	}
 
 	if (FAILED(hr))
 	{
 		PLOGE << "Error creating staging texture: " << ets2dc_utils::GetErrorDesc(hr);
 		type = Type::Invalid;
+		valid = false;
+		if (texture != nullptr) {
+			texture->Release();
+			texture = nullptr;
+		}
 		return;
 	}
 
-	pDeviceContext->CopyResource(texture, origTexture);
-	hr = pDeviceContext->Map(texture, 0, D3D11_MAP_READ, 0, &mappedRes);
+	if (stagingOps != nullptr && stagingOps->copyResource != nullptr) {
+		stagingOps->copyResource(pDeviceContext, texture, origTexture);
+	}
+	else {
+		pDeviceContext->CopyResource(texture, origTexture);
+	}
+
+	if (stagingOps != nullptr && stagingOps->map != nullptr) {
+		hr = stagingOps->map(pDeviceContext, texture, &mappedRes);
+	}
+	else {
+		hr = pDeviceContext->Map(texture, 0, D3D11_MAP_READ, 0, &mappedRes);
+	}
 
 	if (FAILED(hr))
 	{
 		PLOGE << "Error mapping staging texture" << ets2dc_utils::GetErrorDesc(hr);
 		type = Type::Invalid;
+		valid = false;
+		if (texture != nullptr) {
+			texture->Release();
+			texture = nullptr;
+		}
 		return;
 	}
 

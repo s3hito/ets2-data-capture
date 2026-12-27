@@ -43,7 +43,7 @@ jobs:
           }
           Get-Content $summary | Write-Host
 
-      - name: GPU-independent tests (session 12 fixture missing -> reported skip)
+      - name: Tests (CPU writer suite + WARP adapter integration; session 12 fixture missing -> reported skip)
         shell: pwsh
         run: ./scripts/test.ps1 -Configuration ${{ matrix.configuration }} -WorkDir "$env:RUNNER_TEMP\ets2dc-tests" -Session12Dir "$env:RUNNER_TEMP\no-session12-fixture"
 
@@ -64,3 +64,4 @@ jobs:
             ${{ runner.temp }}/ets2dc-build/${{ matrix.configuration }}/build-summary-*.log
             ${{ runner.temp }}/ets2dc-build/${{ matrix.configuration }}/exports-*.log
             ${{ runner.temp }}/ets2dc-tests/${{ matrix.configuration }}/tests-*.log
+            ${{ runner.temp }}/ets2dc-tests/${{ matrix.configuration }}/adapter-tests-*.log

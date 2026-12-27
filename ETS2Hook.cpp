@@ -443,7 +443,7 @@ HRESULT ETS2Hook::TakeScreenshot2()
 			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pScreenshotTexture, TextureBuffer::Type::Color,
 				screenshotView, colorOrientation);
 
-			if (buffer->type != TextureBuffer::Type::Invalid)
+			if (buffer->valid && buffer->type != TextureBuffer::Type::Invalid)
 			{
 				data->image = buffer;
 				capture = true;
@@ -463,7 +463,7 @@ HRESULT ETS2Hook::TakeScreenshot2()
 			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pDepthTexture, bufferType,
 				depthView, depthOrientation);
 
-			if (buffer->type != TextureBuffer::Type::Invalid)
+			if (buffer->valid && buffer->type != TextureBuffer::Type::Invalid)
 			{
 				data->depth = buffer;
 				capture = true;
@@ -483,16 +483,18 @@ HRESULT ETS2Hook::TakeScreenshot2()
 
 		if (capture)
 		{
-			queue.enqueue(data);
+			PLOGD << "Queuing snapshot: " << data->fileName;
+			if (!queue.enqueue(data)) {
+				PLOGE << "Snapshot queue rejected snapshot: " << file_name;
+				delete data;
+				hr = E_FAIL;
+			}
 		}
 		else {
 			hr = E_FAIL;
 			delete data;
 		}
 	}
-		
-	PLOGD << L"Saved ETS2 snapshot to: " << data->fileName;
-	PLOGD << "Saved telemetry data: " << ets2dc_telemetry::telemetry.truck_placement.position << ';' << ets2dc_telemetry::telemetry.truck_placement.orientation << '\n';
 	return hr;
 }
 
