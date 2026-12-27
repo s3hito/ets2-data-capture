@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    steps:
+      - name: Checkout with recursive submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Isolated build (pass 1)
+        shell: pwsh
+        run: ./scripts/build.ps1 -Configuration ${{ matrix.configuration }} -WorkDir "$env:RUNNER_TEMP\ets2dc-build"
+
+      - name: Isolated build (pass 2, checks stale staging)
+        shell: pwsh
+        run: ./scripts/build.ps1 -Configuration ${{ matrix.configuration }} -WorkDir "$env:RUNNER_TEMP\ets2dc-build"
+
+      - name: GPU-independent tests (session 12 fixture missing -> reported skip)
+        shell: pwsh
+        run: ./scripts/test.ps1 -Configuration ${{ matrix.configuration }} -WorkDir "$env:RUNNER_TEMP\ets2dc-tests" -Session12Dir "$env:RUNNER_TEMP\no-session12-fixture"
+
+      - name: Verify vendor submodules unchanged
+        shell: pwsh
+        run: |
+          if (git -C kiero status --porcelain) { Write-Error "kiero submodule working tree changed"; exit 1 }
+          if (git -C kiero/minhook status --porcelain) { Write-Error "minhook submodule working tree changed"; exit 1 }
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.configuration }}
+          path: |
+            ${{ env.RUNNER_TEMP }}/ets2dc-build/${{ matrix.configuration }}/build-*.log
+            ${{ env.RUNNER_TEMP }}/ets2dc-tests/${{ matrix.configuration }}/tests-build-*.log

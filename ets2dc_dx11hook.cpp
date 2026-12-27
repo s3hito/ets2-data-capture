@@ -2,7 +2,7 @@
 
 #include "ets2dc_dx11hook.h"
 
-#include "kiero/kiero.h"
+#include "kiero.h"
 #include "ETS2Hook.h"
 
 namespace ets2dc_dx11hook

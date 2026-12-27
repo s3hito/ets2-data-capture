@@ -54,6 +54,9 @@
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <KieroStageDir>$(IntDir)kiero_stage</KieroStageDir>
+  </PropertyGroup>
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
   <ImportGroup Label="Shared">
@@ -96,6 +99,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;MYHOOKDLL1_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(KieroStageDir);$(KieroStageDir)\minhook\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <DisableSpecificWarnings>4996</DisableSpecificWarnings>
@@ -119,6 +123,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;MYHOOKDLL1_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(KieroStageDir);$(KieroStageDir)\minhook\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <DisableSpecificWarnings>4996</DisableSpecificWarnings>
@@ -142,8 +147,10 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;MYHOOKDLL1_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);;_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(KieroStageDir);$(KieroStageDir)\minhook\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <LanguageStandard>Default</LanguageStandard>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <DisableSpecificWarnings>4996</DisableSpecificWarnings>
     </ClCompile>
@@ -167,6 +174,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;MYHOOKDLL1_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);;_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(KieroStageDir);$(KieroStageDir)\minhook\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
@@ -193,8 +201,10 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
     <ClInclude Include="ets2dc_imgui.h" />
     <ClInclude Include="ets2dc_telemetry.h" />
     <ClInclude Include="ETS2Hook.h" />
+    <ClInclude Include="capture_writers.h" />
     <ClInclude Include="config.h" />
     <ClInclude Include="globals.h" />
+    <ClInclude Include="session_metadata.h" />
     <ClInclude Include="half.hpp" />
     <ClInclude Include="imgui\imconfig.h" />
     <ClInclude Include="imgui\imgui.h" />
@@ -204,15 +214,15 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
     <ClInclude Include="imgui\imstb_rectpack.h" />
     <ClInclude Include="imgui\imstb_textedit.h" />
     <ClInclude Include="imgui\imstb_truetype.h" />
-    <ClInclude Include="kiero\kiero.h" />
-    <ClInclude Include="kiero\minhook\include\MinHook.h" />
-    <ClInclude Include="kiero\minhook\src\buffer.h" />
-    <ClInclude Include="kiero\minhook\src\hde\hde32.h" />
-    <ClInclude Include="kiero\minhook\src\hde\hde64.h" />
-    <ClInclude Include="kiero\minhook\src\hde\pstdint.h" />
-    <ClInclude Include="kiero\minhook\src\hde\table32.h" />
-    <ClInclude Include="kiero\minhook\src\hde\table64.h" />
-    <ClInclude Include="kiero\minhook\src\trampoline.h" />
+    <ClInclude Include="$(KieroStageDir)\kiero.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\include\MinHook.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\buffer.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\hde\hde32.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\hde\hde64.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\hde\pstdint.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\hde\table32.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\hde\table64.h" />
+    <ClInclude Include="$(KieroStageDir)\minhook\src\trampoline.h" />
     <ClInclude Include="log.h" />
     <ClInclude Include="readerwriterqueue\readerwriterqueue.h" />
     <ClInclude Include="scs_sdk_1_12\include\amtrucks\scssdk_ats.h" />
@@ -235,6 +245,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
     <ClInclude Include="utils.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="capture_writers.cpp" />
     <ClCompile Include="config.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="ets2dc_dx11hook.cpp" />
@@ -248,37 +259,37 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
     <ClCompile Include="imgui\imgui_impl_win32.cpp" />
     <ClCompile Include="imgui\imgui_tables.cpp" />
     <ClCompile Include="imgui\imgui_widgets.cpp" />
-    <ClCompile Include="kiero\kiero.cpp">
+    <ClCompile Include="$(KieroStageDir)\kiero.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="kiero\minhook\src\buffer.c">
+    <ClCompile Include="$(KieroStageDir)\minhook\src\buffer.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="kiero\minhook\src\hde\hde32.c">
+    <ClCompile Include="$(KieroStageDir)\minhook\src\hde\hde32.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="kiero\minhook\src\hde\hde64.c">
+    <ClCompile Include="$(KieroStageDir)\minhook\src\hde\hde64.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="kiero\minhook\src\hook.c">
+    <ClCompile Include="$(KieroStageDir)\minhook\src\hook.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="kiero\minhook\src\trampoline.c">
+    <ClCompile Include="$(KieroStageDir)\minhook\src\trampoline.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
@@ -290,6 +301,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="session_metadata.cpp" />
     <ClCompile Include="TelemetryFile.cpp" />
     <ClCompile Include="TextureBuffer.cpp" />
     <ClCompile Include="utils.cpp" />
@@ -300,4 +312,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="StageKiero" BeforeTargets="ClCompile">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\scripts\stage_kiero.ps1&quot; -RepoRoot &quot;$(MSBuildProjectDirectory)&quot; -StageDir &quot;$(KieroStageDir)&quot; -PatchFile &quot;$(MSBuildProjectDirectory)\patches\kiero-enable-d3d11-minhook.patch&quot;" />
+  </Target>
 </Project>

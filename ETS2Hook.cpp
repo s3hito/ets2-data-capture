@@ -9,6 +9,7 @@
 #include <string>
 #include <locale>
 #include <codecvt>
+#include <filesystem>
 
 
 #define FMT_HEADER_ONLY
@@ -22,8 +23,26 @@
 #include "ets2dc_imgui.h"
 #include "ets2dc_telemetry.h"
 #include "TelemetryFile.h"
+#include "session_metadata.h"
 
 #define MAX_CCH 256
+
+namespace {
+
+ets2dc_capture::SourceOrientation loadConfiguredOrientation(const char* key, const char* defaultValue, const char* label)
+{
+	std::string value = ets2dc_config::get(std::string(key), std::string(defaultValue));
+	ets2dc_capture::SourceOrientation orientation = ets2dc_capture::SourceOrientation::Unknown;
+	if (!ets2dc_capture::parseSourceOrientation(value, orientation)) {
+		PLOGE << "Invalid " << label << " source orientation '" << value
+			<< "' (expected top-down, bottom-up or unknown); treating as unknown/unverified";
+		orientation = ets2dc_capture::SourceOrientation::Unknown;
+	}
+	PLOGI << label << " source orientation: " << ets2dc_capture::orientationName(orientation);
+	return orientation;
+}
+
+} // namespace
 
 using namespace Microsoft::WRL;
 
@@ -40,6 +59,12 @@ ETS2Hook::ETS2Hook() : Initialized(false), capturing(0), simulate(false), inputC
 	imageFileName = ets2dc_config::get(ets2dc_config::keys::image_file_name, ets2dc_config::default_values::image_file_name);
 	consecutiveFramesCapture = ets2dc_config::get(ets2dc_config::keys::consecutive_frames, ets2dc_config::default_values::consecutive_frames);
 	secondsBetweenCaptures = ets2dc_config::get(ets2dc_config::keys::seconds_between_captures, ets2dc_config::default_values::seconds_between_captures);
+	colorOrientation = loadConfiguredOrientation(ets2dc_config::keys::color_orientation,
+		ets2dc_config::default_values::color_orientation, "Color");
+	dpOrientation = loadConfiguredOrientation(ets2dc_config::keys::dp_orientation,
+		ets2dc_config::default_values::dp_orientation, "DP");
+	drOrientation = loadConfiguredOrientation(ets2dc_config::keys::dr_orientation,
+		ets2dc_config::default_values::dr_orientation, "DR");
 	
 	// TODO: Session management
 	// Reinit session number every day
@@ -415,7 +440,8 @@ HRESULT ETS2Hook::TakeScreenshot1(IDXGISwapChain* pSwapChain)
 		std::wstring_convert<std::codecvt_utf8<wchar_t>> conv1;
 		fname = conv1.to_bytes(fileName);
 
-		TextureBuffer* texture = new TextureBuffer(pDevice, pDeviceContext, pScreenshotTexture, TextureBuffer::Type::Color);
+		TextureBuffer* texture = new TextureBuffer(pDevice, pDeviceContext, pScreenshotTexture, TextureBuffer::Type::Color,
+			screenshotViewFormat, colorOrientation);
 		texture->save(fname.c_str());
 	}
 		
@@ -444,7 +470,8 @@ HRESULT ETS2Hook::TakeScreenshot2()
 		if (pScreenshotTexture != nullptr)
 		{
 			PLOGV << "Screenshot texture: \n" << ets2dc_utils::DumptTextureData(pScreenshotTexture);
-			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pScreenshotTexture, TextureBuffer::Type::Color);
+			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pScreenshotTexture, TextureBuffer::Type::Color,
+				screenshotViewFormat, colorOrientation);
 
 			if (buffer->type != TextureBuffer::Type::Invalid)
 			{
@@ -462,7 +489,9 @@ HRESULT ETS2Hook::TakeScreenshot2()
 			PLOGV << "Depth texture: \n" << ets2dc_utils::DumptTextureData(pDepthTexture);
 
 			TextureBuffer::Type bufferType = depthTextureIsRealDepth ? TextureBuffer::Type::RealDepthTexture : TextureBuffer::Type::DepthBuffer;
-			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pDepthTexture, bufferType);
+			const ets2dc_capture::SourceOrientation depthOrientation = depthTextureIsRealDepth ? drOrientation : dpOrientation;
+			TextureBuffer* buffer = new TextureBuffer(pDevice, pDeviceContext, pDepthTexture, bufferType,
+				depthViewFormat, depthOrientation);
 
 			if (buffer->type != TextureBuffer::Type::Invalid)
 			{
@@ -500,6 +529,7 @@ HRESULT ETS2Hook::TakeScreenshot2()
 void ETS2Hook::saveBuffer()
 {
 	SnapshotData* data;
+	ets2dc_capture::SessionSidecar sidecar;
 
 	while (captureThreadRunning) {
 		if (capturing) {
@@ -507,6 +537,63 @@ void ETS2Hook::saveBuffer()
 				std::wstring_convert<std::codecvt_utf8<wchar_t>> conv1;
 				std::string fname;
 				fname = conv1.to_bytes(data->fileName);
+
+				const bool hasImage = (data->image != nullptr);
+				const bool hasDepth = (data->depth != nullptr);
+				if (!hasImage && !hasDepth) {
+					delete data;
+					continue;
+				}
+
+				const std::filesystem::path outputPath = std::filesystem::u8path(fname);
+				const std::string sessionDir = outputPath.parent_path().u8string();
+				const std::string snapshotName = outputPath.filename().u8string();
+
+				ets2dc_capture::StreamMetadata colorMeta;
+				ets2dc_capture::StreamMetadata depthMeta;
+				ets2dc_capture::DepthStats depthStats;
+				ets2dc_capture::CaptureResult result;
+
+				if (hasImage) {
+					result = data->image->analyze(colorMeta, nullptr);
+					if (!result.ok()) {
+						PLOGE << "Rejecting snapshot '" << snapshotName << "': color "
+							<< ets2dc_capture::captureErrorName(result.code) << " - " << result.message;
+						delete data;
+						continue;
+					}
+				}
+				if (hasDepth) {
+					result = data->depth->analyze(depthMeta, &depthStats);
+					if (!result.ok()) {
+						PLOGE << "Rejecting snapshot '" << snapshotName << "': depth "
+							<< ets2dc_capture::captureErrorName(result.code) << " - " << result.message;
+						delete data;
+						continue;
+					}
+				}
+
+				if (!sidecar.is_open_for(sessionDir)) {
+					result = sidecar.reset(sessionDir);
+					if (!result.ok()) {
+						PLOGE << "Error initializing session sidecar: " << result.message;
+						delete data;
+						continue;
+					}
+				}
+
+				const std::string colorFile = hasImage ? (snapshotName + ".bmp") : std::string();
+				const std::string depthFile = hasDepth ? (snapshotName + ".depth.raw") : std::string();
+				result = sidecar.prepareSnapshot(snapshotName,
+					hasImage ? &colorMeta : nullptr,
+					hasDepth ? &depthMeta : nullptr,
+					hasDepth ? &depthStats : nullptr,
+					colorFile, depthFile);
+				if (!result.ok()) {
+					PLOGE << "Error writing session sidecar: " << result.message;
+					delete data;
+					continue;
+				}
 
 				if (data->image != nullptr)
 				{
@@ -545,6 +632,9 @@ void ETS2Hook::DrawHook(ets2dc_dx11hook::Draw oDraw, ID3D11DeviceContext* contex
 			{
 				ID3D11Resource* res = nullptr;
 				renderTargetView->GetResource(&res);
+				D3D11_RENDER_TARGET_VIEW_DESC rtvDesc = {};
+				renderTargetView->GetDesc(&rtvDesc);
+				DXGI_FORMAT capturedViewFormat = rtvDesc.Format;
 
 				if (res != nullptr)
 				{
@@ -552,7 +642,14 @@ void ETS2Hook::DrawHook(ets2dc_dx11hook::Draw oDraw, ID3D11DeviceContext* contex
 						pLastScreenshotTexture->Release();
 						pLastScreenshotTexture = nullptr;
 					}
-					res->QueryInterface(&pLastScreenshotTexture);
+					if (SUCCEEDED(res->QueryInterface(&pLastScreenshotTexture)) && pLastScreenshotTexture != nullptr) {
+						if (capturedViewFormat == DXGI_FORMAT_UNKNOWN) {
+							D3D11_TEXTURE2D_DESC resourceDesc = {};
+							pLastScreenshotTexture->GetDesc(&resourceDesc);
+							capturedViewFormat = resourceDesc.Format;
+						}
+						lastScreenshotViewFormat = capturedViewFormat;
+					}
 					res->Release();
 				}
 
@@ -565,6 +662,9 @@ void ETS2Hook::DrawHook(ets2dc_dx11hook::Draw oDraw, ID3D11DeviceContext* contex
 			{
 				ID3D11Resource* res = nullptr;
 				depthStencilView->GetResource(&res);
+				D3D11_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
+				depthStencilView->GetDesc(&dsvDesc);
+				DXGI_FORMAT capturedViewFormat = dsvDesc.Format;
 
 				if (res != nullptr)
 				{
@@ -572,7 +672,14 @@ void ETS2Hook::DrawHook(ets2dc_dx11hook::Draw oDraw, ID3D11DeviceContext* contex
 						pLastDepthTexture->Release();
 						pLastDepthTexture = nullptr;
 					}
-					res->QueryInterface(&pLastDepthTexture);
+					if (SUCCEEDED(res->QueryInterface(&pLastDepthTexture)) && pLastDepthTexture != nullptr) {
+						if (capturedViewFormat == DXGI_FORMAT_UNKNOWN) {
+							D3D11_TEXTURE2D_DESC resourceDesc = {};
+							pLastDepthTexture->GetDesc(&resourceDesc);
+							capturedViewFormat = resourceDesc.Format;
+						}
+						lastDepthViewFormat = capturedViewFormat;
+					}
 					res->Release();
 				}
 
@@ -671,6 +778,9 @@ void ETS2Hook::ClearRenderTargetViewHook(ets2dc_dx11hook::ClearRenderTargetView 
 						}
 						pRealDepthCandidate = texture; // keep the reference owned by QI
 						texture = nullptr;
+						D3D11_RENDER_TARGET_VIEW_DESC rtvDesc = {};
+						pRenderTargetView->GetDesc(&rtvDesc);
+						realDepthViewFormat = rtvDesc.Format != DXGI_FORMAT_UNKNOWN ? rtvDesc.Format : desc.Format;
 
 						PLOGD << "Real depth candidate texture grabbed from call #" << clearCalls;
 					}
@@ -732,6 +842,8 @@ void ETS2Hook::CaptureBlock(float deltaTime)
 		if (pScreenshotTexture == nullptr && pLastScreenshotTexture != nullptr) {
 			pScreenshotTexture = pLastScreenshotTexture;
 			pLastScreenshotTexture = nullptr;
+			screenshotViewFormat = lastScreenshotViewFormat;
+			lastScreenshotViewFormat = DXGI_FORMAT_UNKNOWN;
 		}
 
 		// Prefer the float "real depth" render target if the game cleared one
@@ -739,6 +851,8 @@ void ETS2Hook::CaptureBlock(float deltaTime)
 			pDepthTexture = pRealDepthCandidate;
 			pRealDepthCandidate = nullptr;
 			depthTextureIsRealDepth = true;
+			depthViewFormat = realDepthViewFormat;
+			realDepthViewFormat = DXGI_FORMAT_UNKNOWN;
 			PLOGD << "Using real depth (float) render target as depth texture";
 		}
 
@@ -747,6 +861,8 @@ void ETS2Hook::CaptureBlock(float deltaTime)
 			pDepthTexture = pLastDepthTexture;
 			pLastDepthTexture = nullptr;
 			depthTextureIsRealDepth = false;
+			depthViewFormat = lastDepthViewFormat;
+			lastDepthViewFormat = DXGI_FORMAT_UNKNOWN;
 			PLOGD << "Using depth-stencil buffer as depth texture";
 		}
 
@@ -803,6 +919,7 @@ void ETS2Hook::PauseBlock(float deltaTime)
 	{
 		pDepthTexture->Release();
 		pDepthTexture = nullptr;
+		depthViewFormat = DXGI_FORMAT_UNKNOWN;
 		depthTextureIsRealDepth = false;
 		PLOGV << "Depth texture released";
 	}
@@ -811,6 +928,7 @@ void ETS2Hook::PauseBlock(float deltaTime)
 	{
 		pScreenshotTexture->Release();
 		pScreenshotTexture = nullptr;
+		screenshotViewFormat = DXGI_FORMAT_UNKNOWN;
 		PLOGV << "Render texture released";
 	}
 
@@ -818,18 +936,21 @@ void ETS2Hook::PauseBlock(float deltaTime)
 	{
 		pRealDepthCandidate->Release();
 		pRealDepthCandidate = nullptr;
+		realDepthViewFormat = DXGI_FORMAT_UNKNOWN;
 	}
 
 	if (pLastScreenshotTexture != nullptr)
 	{
 		pLastScreenshotTexture->Release();
 		pLastScreenshotTexture = nullptr;
+		lastScreenshotViewFormat = DXGI_FORMAT_UNKNOWN;
 	}
 
 	if (pLastDepthTexture != nullptr)
 	{
 		pLastDepthTexture->Release();
 		pLastDepthTexture = nullptr;
+		lastDepthViewFormat = DXGI_FORMAT_UNKNOWN;
 	}
 
 	// Do Gui management

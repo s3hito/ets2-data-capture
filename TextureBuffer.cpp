@@ -1,7 +1,28 @@
 #include "TextureBuffer.h"
 
-TextureBuffer::TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* origTexture, Type type)
-	: texture(nullptr), valid(false), type(type)
+#include <limits>
+
+namespace {
+
+ets2dc_capture::PixelFormat ToPixelFormat(DXGI_FORMAT format)
+{
+	switch (format) {
+	case DXGI_FORMAT_R8G8B8A8_UNORM: return ets2dc_capture::PixelFormat::R8G8B8A8_UNORM;
+	case DXGI_FORMAT_B8G8R8A8_UNORM: return ets2dc_capture::PixelFormat::B8G8R8A8_UNORM;
+	case DXGI_FORMAT_R8G8B8A8_TYPELESS: return ets2dc_capture::PixelFormat::R8G8B8A8_TYPELESS;
+	case DXGI_FORMAT_B8G8R8A8_TYPELESS: return ets2dc_capture::PixelFormat::B8G8R8A8_TYPELESS;
+	case DXGI_FORMAT_D24_UNORM_S8_UINT: return ets2dc_capture::PixelFormat::D24_UNORM_S8_UINT;
+	case DXGI_FORMAT_R24G8_TYPELESS: return ets2dc_capture::PixelFormat::R24G8_TYPELESS;
+	case DXGI_FORMAT_R16G16B16A16_FLOAT: return ets2dc_capture::PixelFormat::R16G16B16A16_FLOAT;
+	default: return ets2dc_capture::PixelFormat::Unknown;
+	}
+}
+
+} // namespace
+
+TextureBuffer::TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* origTexture,
+	Type type, DXGI_FORMAT viewFormat, ets2dc_capture::SourceOrientation orientation)
+	: texture(nullptr), valid(false), type(type), viewFormat(viewFormat), orientation(orientation)
 {
 	assert(origTexture != nullptr);
 
@@ -51,176 +72,160 @@ TextureBuffer::~TextureBuffer()
 	}
 }
 
-void TextureBuffer::saveScreenshot(const char* fileName)
+size_t TextureBuffer::mappedSpanLength() const
 {
-	if (!valid)
-	{
-		PLOGE << "Invalid texture type";
-		return;
+	if (mappedRes.pData == nullptr || desc.Height == 0) {
+		return 0;
 	}
-
-	BMHead header(desc.Width, desc.Height);
-
-	std::string name(fileName);
-	name += ".bmp";
-
-	FILE* fp = nullptr;
-	errno_t openErr = fopen_s(&fp, name.c_str(), "wb");
-	if (openErr != 0 || fp == nullptr)
-	{
-		PLOGE << "Error opening screenshot file for writing: " << name << " (error " << openErr << ")";
-		return;
+	const size_t pitch = static_cast<size_t>(mappedRes.RowPitch);
+	const size_t height = static_cast<size_t>(desc.Height);
+	if (pitch != 0 && height > std::numeric_limits<size_t>::max() / pitch) {
+		return 0;
 	}
-
-	fwrite(&header, 1, sizeof(header), fp);
-
-	int width = desc.Width;
-	int height = desc.Height;
-	int size = width * height;
-
-	uint8_t* data = new uint8_t[3 * size];
-	uint32_t* orig = reinterpret_cast<uint32_t*>(mappedRes.pData);
-
-	int k_data = 0, k_orig = 0;
-
-	// D3D11 textures are stored top-to-bottom and BMHead uses a negative height
-	// (top-down DIB), so rows are written in natural order.
-	for (int row = 0; row < height; row++)
-	{
-		for (int col = 0; col < width; col++) 
-		{
-			k_orig = row * width + col;
-
-			data[k_data]     = (orig[k_orig] >> 16) & 0xff;
-			data[k_data + 1] = (orig[k_orig] >> 8) & 0xff;
-			data[k_data + 2] = (orig[k_orig] >> 0) & 0xff;
-
-			k_data += 3;
-		}
-	}
-
-	fwrite(data, sizeof(uint8_t), size * 3, fp);
-	fclose(fp);
-
-	delete[] data;
+	return pitch * height;
 }
 
-void TextureBuffer::saveDepth(const char* fileName)
+ets2dc_capture::CaptureResult TextureBuffer::buildInput(ets2dc_capture::ColorInput* color,
+	ets2dc_capture::DepthInput* depth) const
 {
-	std::string name(fileName);
-	name += ".depth.raw";
-
-	DEPTHHead header(desc.Width, desc.Height, false);
-
-	FILE* fp = nullptr;
-	errno_t openErr = fopen_s(&fp, name.c_str(), "wb");
-	if (openErr != 0 || fp == nullptr)
-	{
-		PLOGE << "Error opening depth file for writing: " << name << " (error " << openErr << ")";
-		return;
+	if (!valid) {
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "TextureBuffer is not valid" };
+	}
+	if (type == Type::Invalid) {
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "TextureBuffer has invalid texture type" };
 	}
 
-	int width = desc.Width;
-	int height = desc.Height;
-	size_t size = width * height;
+	const uint8_t* bytes = reinterpret_cast<const uint8_t*>(mappedRes.pData);
+	const size_t byteLength = mappedSpanLength();
+	const ets2dc_capture::PixelFormat resourceFormat = ToPixelFormat(desc.Format);
+	const ets2dc_capture::PixelFormat viewPxFormat = ToPixelFormat(viewFormat);
 
-	uint8_t* data = new uint8_t[3 * size];
-	uint32_t* orig = reinterpret_cast<uint32_t*>(mappedRes.pData);
-
-	int k_data = 0, k_orig = 0;
-
-	for (int row = 0; row < height; row++)
-	{
-		for (int col = 0; col < width; col++)
-		{
-			k_orig = row * width + col;
-
-			float value = (float)(orig[k_orig] & 0x00ffffff) / 16777215.0f;
-			if (value < header.min_val) header.min_val = value;
-			if (value > header.max_val) header.max_val = value;
-			
-			data[k_data]     = (uint8_t)((orig[k_orig] >>  0) & 0xff);
-			data[k_data + 1] = (uint8_t)((orig[k_orig] >>  8) & 0xff);
-			data[k_data + 2] = (uint8_t)((orig[k_orig] >> 16) & 0xff);
-
-			k_data += 3;
+	if (type == Type::Color) {
+		if (color == nullptr) {
+			return { ets2dc_capture::CaptureErrorCode::InvalidData, "missing color input descriptor" };
 		}
+		color->data = bytes;
+		color->byte_length = byteLength;
+		color->width = desc.Width;
+		color->height = desc.Height;
+		color->row_pitch = static_cast<size_t>(mappedRes.RowPitch);
+		color->resource_format = resourceFormat;
+		color->view_format = viewPxFormat;
+		color->subresource = 0;
+		color->sample_count = desc.SampleDesc.Count;
+		color->orientation = orientation;
+		return { ets2dc_capture::CaptureErrorCode::Ok, std::string() };
 	}
-
-	fwrite(&header, sizeof(header), 1, fp);
-	fwrite(data, sizeof(uint8_t), size * 3, fp);
-	fclose(fp);
-
-	delete[] data;
+	if (depth == nullptr) {
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "missing depth input descriptor" };
+	}
+	depth->data = bytes;
+	depth->byte_length = byteLength;
+	depth->width = desc.Width;
+	depth->height = desc.Height;
+	depth->row_pitch = static_cast<size_t>(mappedRes.RowPitch);
+	depth->resource_format = resourceFormat;
+	depth->view_format = viewPxFormat;
+	depth->subresource = 0;
+	depth->sample_count = desc.SampleDesc.Count;
+	depth->orientation = orientation;
+	return { ets2dc_capture::CaptureErrorCode::Ok, std::string() };
 }
 
-void TextureBuffer::saveRealDepth(const char* fileName)
+ets2dc_capture::CaptureResult TextureBuffer::analyze(ets2dc_capture::StreamMetadata& metadata,
+	ets2dc_capture::DepthStats* depthStats) const
 {
-	// Real depth texture format R16G16B16A16_FLOAT
-	std::string name(fileName);
-	name += ".depth.raw";
+	ets2dc_capture::ColorInput colorInput;
+	ets2dc_capture::DepthInput depthInput;
+	ets2dc_capture::CaptureResult inputResult = buildInput(&colorInput, &depthInput);
+	if (!inputResult.ok()) return inputResult;
 
-	DEPTHHead header(desc.Width, desc.Height, true);
-
-	FILE* fp = nullptr;
-	errno_t openErr = fopen_s(&fp, name.c_str(), "wb");
-	if (openErr != 0 || fp == nullptr)
-	{
-		PLOGE << "Error opening real depth file for writing: " << name << " (error " << openErr << ")";
-		return;
+	if (type == Type::Color) {
+		ets2dc_capture::ColorOutputInfo info;
+		ets2dc_capture::CaptureResult result = ets2dc_capture::analyzeColorInput(colorInput, info);
+		metadata = info.metadata;
+		return result;
 	}
-
-	int width = desc.Width;
-	int height = desc.Height;
-	size_t size = width * height;
-
-	half* data = new half[size];
-	RealDepthData* orig = reinterpret_cast<RealDepthData*>(mappedRes.pData);
-	int k_orig = 0, k_data = 0;
-
-	for (int row = 0; row < height; row++)
-	{
-		for (int col = 0; col < width; col++)
-		{
-			k_orig = row * width + col;
-			RealDepthData value = orig[k_orig];
-
-			if (value.z < header.min_val) header.min_val = value.z;
-			if (value.z > header.max_val) header.max_val = value.z;
-
-			data[k_data] = value.z;
-			k_data++;
-		}
-	}	
-
-	fwrite(&header, sizeof(header), 1, fp);
-	fwrite(data, sizeof(half), size, fp);
-	fclose(fp);
-
-	delete[] data;
+	if (type == Type::DepthBuffer) {
+		ets2dc_capture::DepthOutputInfo info;
+		ets2dc_capture::CaptureResult result = ets2dc_capture::analyzeDepthDpInput(depthInput, info);
+		metadata = info.metadata;
+		if (depthStats != nullptr) *depthStats = info.stats;
+		return result;
+	}
+	if (type == Type::RealDepthTexture) {
+		ets2dc_capture::DepthOutputInfo info;
+		ets2dc_capture::CaptureResult result = ets2dc_capture::analyzeDepthDrInput(depthInput, info);
+		metadata = info.metadata;
+		if (depthStats != nullptr) *depthStats = info.stats;
+		return result;
+	}
+	return { ets2dc_capture::CaptureErrorCode::InvalidData, "unsupported TextureBuffer type" };
 }
 
-void TextureBuffer::save(const char* fileName)
+ets2dc_capture::CaptureResult TextureBuffer::saveScreenshot(const char* fileName)
+{
+	if (!valid) {
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "invalid texture type" };
+	}
+	ets2dc_capture::ColorInput input;
+	ets2dc_capture::CaptureResult result = buildInput(&input, nullptr);
+	if (!result.ok()) return result;
+	return ets2dc_capture::writeColorBmp(fileName, input);
+}
+
+ets2dc_capture::CaptureResult TextureBuffer::saveDepth(const char* fileName)
+{
+	if (!valid) {
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "invalid texture type" };
+	}
+	ets2dc_capture::DepthInput input;
+	ets2dc_capture::CaptureResult result = buildInput(nullptr, &input);
+	if (!result.ok()) return result;
+	return ets2dc_capture::writeDepthDp(fileName, input);
+}
+
+ets2dc_capture::CaptureResult TextureBuffer::saveRealDepth(const char* fileName)
+{
+	if (!valid) {
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "invalid texture type" };
+	}
+	ets2dc_capture::DepthInput input;
+	ets2dc_capture::CaptureResult result = buildInput(nullptr, &input);
+	if (!result.ok()) return result;
+	return ets2dc_capture::writeDepthDr(fileName, input);
+}
+
+ets2dc_capture::CaptureResult TextureBuffer::save(const char* fileName)
 {
 	if (!valid) {
 		PLOGE << "Couldn't read texture";
-		return;
+		return { ets2dc_capture::CaptureErrorCode::InvalidData, "TextureBuffer is not valid" };
 	}
 
+	ets2dc_capture::CaptureResult result;
 	if (type == Type::Color)
 	{
-		return saveScreenshot(fileName);
+		result = saveScreenshot(fileName);
 	}
-	else if (type == Type::DepthBuffer) 
+	else if (type == Type::DepthBuffer)
 	{
-		return saveDepth(fileName);		
+		result = saveDepth(fileName);
 	}
 	else if (type == Type::RealDepthTexture)
 	{
-		return saveRealDepth(fileName);
+		result = saveRealDepth(fileName);
+	}
+	else
+	{
+		result = { ets2dc_capture::CaptureErrorCode::InvalidData, "invalid texture type" };
 	}
 
-	PLOGE << "Invalid texture type";
+	if (!result.ok()) {
+		PLOGE << "Error saving texture '" << fileName << "': "
+			<< ets2dc_capture::captureErrorName(result.code) << " - " << result.message;
+	}
+	return result;
 }
 
 const size_t TextureBuffer::GetSize()

@@ -12,7 +12,7 @@
 #include "scs_sdk_1_12/include/eurotrucks2/scssdk_eut2.h"
 #include "scs_sdk_1_12/include/eurotrucks2/scssdk_telemetry_eut2.h"
 
-#include "kiero/kiero.h"
+#include "kiero.h"
 
 #include "ETS2Hook.h"
 

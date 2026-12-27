@@ -22,6 +22,9 @@ namespace ets2dc_config {
 		constexpr const char* capture_depth = "CaptureDepth";
 		constexpr const char* capture_telemtry = "CaptureTelemetry";
 		constexpr const char* last_session = "LastSession";
+		constexpr const char* color_orientation = "ColorOrientation";
+		constexpr const char* dp_orientation = "DpOrientation";
+		constexpr const char* dr_orientation = "DrOrientation";
 	}
 
 	namespace default_values {
@@ -34,6 +37,9 @@ namespace ets2dc_config {
 		constexpr const char* log_level = "debug";
 		constexpr const bool capture_depth = true;
 		constexpr const bool capture_telemtry = true;
+		constexpr const char* color_orientation = "top-down";
+		constexpr const char* dp_orientation = "bottom-up";
+		constexpr const char* dr_orientation = "unknown";
 
 	}
 

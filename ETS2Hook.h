@@ -46,6 +46,11 @@ class ETS2Hook
 	ID3D11Texture2D *pDepthTexture = nullptr, *pLastDepthTexture = nullptr;
 	ID3D11Texture2D *pRealDepthCandidate = nullptr;
 	bool depthTextureIsRealDepth = false;
+	DXGI_FORMAT screenshotViewFormat = DXGI_FORMAT_UNKNOWN;
+	DXGI_FORMAT depthViewFormat = DXGI_FORMAT_UNKNOWN;
+	DXGI_FORMAT lastScreenshotViewFormat = DXGI_FORMAT_UNKNOWN;
+	DXGI_FORMAT lastDepthViewFormat = DXGI_FORMAT_UNKNOWN;
+	DXGI_FORMAT realDepthViewFormat = DXGI_FORMAT_UNKNOWN;
 	
 	HWND outputWindow = nullptr;
 
@@ -65,6 +70,9 @@ class ETS2Hook
 	std::wstring imageFolder;
 	std::wstring imageFileFormat;
 	std::wstring imageFileName;	
+	ets2dc_capture::SourceOrientation colorOrientation;
+	ets2dc_capture::SourceOrientation dpOrientation;
+	ets2dc_capture::SourceOrientation drOrientation;
 	
 	std::wstring formatString;
 	std::wstring snapshotId;
