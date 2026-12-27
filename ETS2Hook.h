@@ -46,11 +46,11 @@ class ETS2Hook
 	ID3D11Texture2D *pDepthTexture = nullptr, *pLastDepthTexture = nullptr;
 	ID3D11Texture2D *pRealDepthCandidate = nullptr;
 	bool depthTextureIsRealDepth = false;
-	DXGI_FORMAT screenshotViewFormat = DXGI_FORMAT_UNKNOWN;
-	DXGI_FORMAT depthViewFormat = DXGI_FORMAT_UNKNOWN;
-	DXGI_FORMAT lastScreenshotViewFormat = DXGI_FORMAT_UNKNOWN;
-	DXGI_FORMAT lastDepthViewFormat = DXGI_FORMAT_UNKNOWN;
-	DXGI_FORMAT realDepthViewFormat = DXGI_FORMAT_UNKNOWN;
+	ets2dc_capture::CapturedView screenshotView;
+	ets2dc_capture::CapturedView depthView;
+	ets2dc_capture::CapturedView lastScreenshotView;
+	ets2dc_capture::CapturedView lastDepthView;
+	ets2dc_capture::CapturedView realDepthView;
 	
 	HWND outputWindow = nullptr;
 
@@ -105,7 +105,6 @@ class ETS2Hook
 	LRESULT CALLBACK mouseHook(int nCode, WPARAM wParam, LPARAM lParam);
 
 	// Some util functions
-	HRESULT TakeScreenshot1(IDXGISwapChain* swapChain);
 	HRESULT TakeScreenshot2();
 	void CaptureBlock(float deltaTime);
 	void PauseBlock(float deltaTime);

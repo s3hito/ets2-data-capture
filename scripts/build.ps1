@@ -40,9 +40,10 @@ $IntDir = Join-Path $ConfigDir 'obj\'
 $NoSteam = Join-Path $ConfigDir 'deploy-disabled\steam'
 $NoRetail = Join-Path $ConfigDir 'deploy-disabled\retail'
 if (-not $LogPath) {
-    $LogPath = Join-Path $ConfigDir ("build-$Configuration.log")
+    $LogPath = Join-Path $ConfigDir ("build-$Configuration-full.log")
 }
 $LogPath = [System.IO.Path]::GetFullPath($LogPath)
+$ConciseLogPath = Join-Path $ConfigDir ("build-$Configuration.log")
 
 New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
 foreach ($absent in @($NoSteam, $NoRetail)) {
@@ -143,12 +144,35 @@ if ($KieroStatusAfter -ne $KieroStatusBefore) {
     Fail "kiero submodule working tree changed during build"
 }
 
-Write-Host "build: $Configuration|x64 OK"
-Write-Host "build: DLL=$DllPath"
-Write-Host "build: tests=$TestExePath"
-Write-Host "build: staged kiero=$StageDir"
-Write-Host "build: effective flags KIERO_INCLUDE_D3D11=1 KIERO_USE_MINHOOK=1"
-Write-Host "build: include trace verified - kiero.h from $($KieroIncludes -join '; ') (plus MinHook.h from staged tree)"
-Write-Host "build: log=$LogPath"
-Write-Host "build: deployment disabled, no plugin install and no kiero submodule diff"
+$ExportLogPath = Join-Path $ConfigDir ("exports-$Configuration.log")
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check_exports.ps1') -DllPath $DllPath -OutputPath $ExportLogPath
+if ($LASTEXITCODE -ne 0) {
+    Fail "DLL export comparison failed; report: $ExportLogPath"
+}
+
+$KieroPinLine = (& git -C $RepoRoot ls-tree HEAD kiero 2>$null)
+$KieroPin = if ($KieroPinLine -match 'commit ([0-9a-f]{40})') { $Matches[1] } else { 'unknown' }
+$SummaryPath = Join-Path $ConfigDir ("build-summary-$Configuration.log")
+$SummaryLines = @(
+    "build: $Configuration|x64 OK",
+    "build: DLL=$DllPath",
+    "build: tests=$TestExePath",
+    "build: staged kiero=$StageDir",
+    "build: staged kiero pinned=$KieroPin",
+    "build: effective flags KIERO_INCLUDE_D3D11=1 KIERO_USE_MINHOOK=1",
+    "build: include trace verified - kiero.h from $($KieroIncludes -join '; ') (plus MinHook.h from staged tree)",
+    "build: exports verified - exactly scs_telemetry_init and scs_telemetry_shutdown",
+    "build: export report=$ExportLogPath",
+    "build: log=$LogPath",
+    "build: concise log=$ConciseLogPath",
+    "build: deployment disabled, no plugin install and no kiero submodule diff"
+)
+$FilteredBuildLines = @()
+if (Test-Path -LiteralPath $LogPath) {
+    $FilteredBuildLines = @(Get-Content -LiteralPath $LogPath | Where-Object { $_ -notmatch 'Note: including file:' })
+}
+Set-Content -LiteralPath $ConciseLogPath -Value (@($FilteredBuildLines) + @('') + $SummaryLines) -Encoding UTF8
+Set-Content -LiteralPath $SummaryPath -Value $SummaryLines -Encoding UTF8
+foreach ($line in $SummaryLines) { Write-Host $line }
+Write-Host "build: summary=$SummaryPath"
 exit 0

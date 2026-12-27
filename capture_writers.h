@@ -77,6 +77,14 @@ enum class SourceOrientation {
 	Unknown
 };
 
+enum class ViewDimension {
+	Texture2D,
+	Texture2DArray,
+	Texture2DMS,
+	Texture2DMSArray,
+	Other
+};
+
 enum class PixelFormat {
 	Unknown,
 	R8G8B8A8_UNORM,
@@ -98,6 +106,7 @@ enum class CaptureErrorCode {
 	TruncatedSpan,
 	UnsupportedResourceFormat,
 	UnsupportedViewFormat,
+	UnsupportedViewDimension,
 	FormatMismatch,
 	MultisampleUnsupported,
 	UnsupportedSubresource,
@@ -153,6 +162,10 @@ struct ColorInput {
 	size_t row_pitch = 0;
 	PixelFormat resource_format = PixelFormat::Unknown;
 	PixelFormat view_format = PixelFormat::Unknown;
+	ViewDimension view_dimension = ViewDimension::Texture2D;
+	uint32_t mip_level = 0;
+	uint32_t array_slice = 0;
+	uint32_t array_size = 1;
 	uint32_t subresource = 0;
 	uint32_t sample_count = 1;
 	SourceOrientation orientation = SourceOrientation::Unknown;
@@ -166,6 +179,10 @@ struct DepthInput {
 	size_t row_pitch = 0;
 	PixelFormat resource_format = PixelFormat::Unknown;
 	PixelFormat view_format = PixelFormat::Unknown;
+	ViewDimension view_dimension = ViewDimension::Texture2D;
+	uint32_t mip_level = 0;
+	uint32_t array_slice = 0;
+	uint32_t array_size = 1;
 	uint32_t subresource = 0;
 	uint32_t sample_count = 1;
 	SourceOrientation orientation = SourceOrientation::Unknown;
@@ -193,6 +210,7 @@ struct DepthOutputInfo {
 
 const char* captureErrorName(CaptureErrorCode code);
 const char* orientationName(SourceOrientation orientation);
+const char* viewDimensionName(ViewDimension dimension);
 const char* pixelFormatName(PixelFormat format);
 bool parseSourceOrientation(const std::string& value, SourceOrientation& out);
 

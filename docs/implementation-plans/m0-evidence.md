@@ -61,9 +61,23 @@ powershell -ExecutionPolicy Bypass -File scripts/test.ps1 -Configuration Debug
 
 Historical byte expectations are verified separately (`legacy_golden.*_tight`, `independent_reader.legacy_bmp_w4_declared_vs_actual`, `independent_reader.dp_dr_headers_explicit_offsets`); correctness pass tests are `correctness.bmp_width4_tight_bgr_pixels`, `correctness.dp_tight_codes_low24`, `correctness.dr_tight_z_half_bits`. Real recordings were read only; no files were copied into Git or modified.
 
+## 5. Accessible completion evidence and review follow-ups
+
+- Local concise build logs, test results and DLL export comparisons are retained in [`evidence/`](evidence/):
+  - [`m0-build-Release.log`](evidence/m0-build-Release.log), [`m0-build-Debug.log`](evidence/m0-build-Debug.log) (concise MSBuild logs + verification summary; full `/showIncludes` logs stay in temp/CI artifacts only)
+  - [`m0-exports-Release.log`](evidence/m0-exports-Release.log), [`m0-exports-Debug.log`](evidence/m0-exports-Debug.log)
+  - [`m0-tests-Release.log`](evidence/m0-tests-Release.log), [`m0-tests-Debug.log`](evidence/m0-tests-Debug.log), [`m0-tests-Release-missing-fixture.log`](evidence/m0-tests-Release-missing-fixture.log)
+- `scripts/build.ps1` now runs `scripts/check_exports.ps1` on each built DLL and fails unless exactly `scs_telemetry_init`/`scs_telemetry_shutdown` are exported; `scripts/test.ps1` writes `tests-<Configuration>.log`.
+- CI workflow confirms the build summary claims (effective Kiero flags `1/1`, staged include trace, export match, deployment disabled/no vendor diff), checks submodules and working tree are unchanged, and uploads `evidence-Debug`/`evidence-Release` artifacts. Hosted run/artifact links: **pending first push run** (update below with actual run id and URLs).
+- Follow-up implementation fixes (separate commit after `b6365a8`): actual RTV/DSV view descriptor inspection + resolved subresource and rejection of mip/array/MS view configurations (`dx11_view_layout.*`, `capture_writers.*`, `ETS2Hook.*`), CPU helper `writeSnapshotOutputs` with `CaptureResult` propagation for failed snapshots, expanded regression tests (54 passed with session 12 fixture; 52 passed/2 skipped without), and removal of unused `TakeScreenshot1()` sidecar bypass.
+
+## Commit history deviation
+
+M0 and M1 were intended as separate reviewable commits, but landed together in `b6365a8` (`Implement M0 baseline harness and M1 writer/sidecar fixes`) because their working-tree edits, tests and documentation were interleaved in the same session. History was not rewritten; review follow-up fixes are committed separately on top so the combined commit remains auditable and recoverable.
+
 ## Open checks / risks
 
-- GitHub-hosted CI workflow has not executed in this environment; local clean-copy equivalent passed. Run it after commit/push.
+- GitHub-hosted CI workflow run/artifacts: **pending**; local clean-copy equivalent and local scripts passed Debug+Release x64. Update with run URL/status after push.
 - Live ETS2/GPU verification was not performed (none required for offline M0; M1+ live checks remain open).
-- All M1 writer defects above remain intentionally unfixed in M0; `XFAIL` tests will fail CI if any unexpectedly passes before expectations are updated.
-- `MSB8029` still warns for isolated temp directories (benign); build logs contain full `/showIncludes` output and should stay out of Git.
+- All M1 writer defects above were intentionally unfixed in M0 and replaced by M1 passing assertions; legacy golden files remain historical reader fixtures only.
+- `MSB8029` still warns for isolated temp directories (benign); full logs contain `/showIncludes` output and stay in temp/CI artifacts, not Git.

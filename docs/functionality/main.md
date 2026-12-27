@@ -7,7 +7,7 @@ it is descriptive and may lag the tree — verify against the code.
 | Component | Module | Scope |
 |---|---|---|
 | Plugin lifecycle, DX11 hooks, capture controller | [`entry-and-hooks.md`](entry-and-hooks.md) | `dllmain.cpp`, exports, kiero hooks, `ETS2Hook` state machine/input/worker |
-| Staging capture and output writers | [`capture-and-output.md`](capture-and-output.md) | `TextureBuffer`, `capture_writers`, `session_metadata`, `half.hpp`, `TelemetryFile`, legacy reader fixtures/M1 tests |
+| Staging capture and output writers | [`capture-and-output.md`](capture-and-output.md) | `TextureBuffer`, `dx11_view_layout`, `capture_writers`, `session_metadata`, `half.hpp`, `TelemetryFile`, legacy reader fixtures/M1 tests |
 | Telemetry SDK integration | [`telemetry.md`](telemetry.md) | `ets2dc_telemetry` events/channels/storage |
 | Overlay, config, utilities | [`overlay-and-config.md`](overlay-and-config.md) | `ets2dc_imgui`, `config`, `utils`, `globals.h` |
 

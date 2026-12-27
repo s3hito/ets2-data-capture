@@ -74,6 +74,9 @@
     <ClInclude Include="capture_writers.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="dx11_view_layout.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="session_metadata.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -206,6 +209,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="capture_writers.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="dx11_view_layout.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="session_metadata.cpp">

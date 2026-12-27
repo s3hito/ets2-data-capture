@@ -1,0 +1,36 @@
+﻿DLL export comparison
+DLL: C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\ETS2DataCapture.dll
+SHA256: 2BA7851B500EA5EE77700C532EC8C166BA6E49761BCF9DC8D15B5011EA4D8330
+dumpbin exit: 0
+Expected exports: scs_telemetry_init, scs_telemetry_shutdown
+Observed exports: scs_telemetry_init, scs_telemetry_shutdown
+Result: PASS
+
+--- dumpbin /EXPORTS output ---
+
+Dump of file C:\Users\hiro\AppData\Local\Temp\opencode\ets2-followup-final\Release\bin\ETS2DataCapture.dll
+
+File Type: DLL
+
+  Section contains the following exports for ETS2DataCapture.dll
+
+    00000000 characteristics
+    FFFFFFFF time date stamp
+        0.00 version
+           1 ordinal base
+           2 number of functions
+           2 number of names
+
+    ordinal hint RVA      name
+
+          1    0 000171A0 scs_telemetry_init = scs_telemetry_init
+          2    1 00017960 scs_telemetry_shutdown = scs_telemetry_shutdown
+
+  Summary
+
+        9000 .data
+        8000 .pdata
+       2D000 .rdata
+        1000 .reloc
+        1000 .rsrc
+       D0000 .text

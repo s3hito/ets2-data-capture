@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Configuration Releas
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Configuration Debug
 ```
 
-GPU-independent tests (M1 writer matrix, bounds/error codes, sidecar/import policy, legacy reader fixtures, optional session 12 read-only check; no game/GPU needed):
+GPU-independent tests (M1 writer matrix, view-descriptor/unsupported-view rejection, failure propagation, bounds/error codes, sidecar/import policy, legacy reader fixtures, optional session 12 read-only check; no game/GPU needed):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/test.ps1 -Configuration Debug
@@ -96,7 +96,7 @@ Telemetry line values: snapshot name, position (3), orientation (3), linear velo
 - Writers validate resource/view format, dimensions, pitch, byte span, sample count 1 and subresource 0; unsupported layouts/no-finite DR are rejected with explicit error codes and no output file. Marked output (`writer-session.json`) must not be flipped again; unmarked historical files require explicit import profile (`legacy-upright` or DP-only `legacy-inverted-dp`).
 - The orientation serializer currently emits `heading;heading;roll`; pitch is not written.
 - Historical pre-M1 BMP/DP recordings may have malformed padding/header sizes and inverted DP rows; legacy reader fixtures remain historical. Fresh live game pair/sidecar and DR validation are still pending (M3).
-- Sidecar is written before output files, but cross-file atomic commit/recovery and lifecycle/queue fixes are M2; `telemetry.txt` is written on the render thread before image files finish; pair by snapshot name.
+- Sidecar is written before output files; failed color/depth writes are checked and logged as failed snapshots, but cross-file atomic commit/recovery and lifecycle/queue fixes are M2; `telemetry.txt` is written on the render thread before image files finish; pair by snapshot name.
 
 Exact byte layouts, config keys/defaults and filename tokens are in [`docs/reference/contracts/`](docs/reference/contracts/main.md).
 

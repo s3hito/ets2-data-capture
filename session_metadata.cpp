@@ -529,6 +529,103 @@ CaptureResult SessionSidecar::prepareSnapshot(const std::string& snapshot_name,
 	return MakeOk();
 }
 
+CaptureResult writeSnapshotOutputs(SessionSidecar& sidecar,
+	const std::string& session_directory,
+	const std::string& base_name,
+	const std::string& snapshot_name,
+	const StreamMetadata* color,
+	const StreamMetadata* depth,
+	const DepthStats* depth_stats,
+	const SnapshotSaveHooks& hooks,
+	SnapshotWriteReport& report)
+{
+	report = SnapshotWriteReport();
+	if (color == nullptr && depth == nullptr) {
+		report.failed = true;
+		report.failedStages = "metadata";
+		report.failedCode = CaptureErrorCode::InvalidData;
+		report.failedMessage = "snapshot has no output streams";
+		return MakeError(report.failedCode, report.failedMessage);
+	}
+	if (color != nullptr && !hooks.saveColor) {
+		report.failed = true;
+		report.failedStages = "color";
+		report.failedCode = CaptureErrorCode::InvalidData;
+		report.failedMessage = "missing color save hook";
+		return MakeError(report.failedCode, report.failedMessage);
+	}
+	if (depth != nullptr && !hooks.saveDepth) {
+		report.failed = true;
+		report.failedStages = "depth";
+		report.failedCode = CaptureErrorCode::InvalidData;
+		report.failedMessage = "missing depth save hook";
+		return MakeError(report.failedCode, report.failedMessage);
+	}
+
+	if (!sidecar.is_open_for(session_directory)) {
+		CaptureResult reset = sidecar.reset(session_directory);
+		if (!reset.ok()) {
+			report.failed = true;
+			report.failedStages = "sidecar";
+			report.failedCode = reset.code;
+			report.failedMessage = reset.message;
+			return reset;
+		}
+	}
+
+	const std::string colorFile = color != nullptr ? (snapshot_name + ".bmp") : std::string();
+	const std::string depthFile = depth != nullptr ? (snapshot_name + ".depth.raw") : std::string();
+	CaptureResult sidecarResult = sidecar.prepareSnapshot(snapshot_name, color, depth, depth_stats,
+		colorFile, depthFile);
+	if (!sidecarResult.ok()) {
+		report.failed = true;
+		report.failedStages = "sidecar";
+		report.failedCode = sidecarResult.code;
+		report.failedMessage = sidecarResult.message;
+		return sidecarResult;
+	}
+	report.sidecarPrepared = true;
+
+	CaptureResult firstFailure;
+	bool hasFailure = false;
+	if (color != nullptr) {
+		CaptureResult result = hooks.saveColor(base_name);
+		if (result.ok()) {
+			report.colorWritten = true;
+		}
+		else {
+			if (!hasFailure) {
+				firstFailure = result;
+				hasFailure = true;
+			}
+			if (!report.failedStages.empty()) report.failedStages += ",";
+			report.failedStages += "color";
+		}
+	}
+	if (depth != nullptr) {
+		CaptureResult result = hooks.saveDepth(base_name);
+		if (result.ok()) {
+			report.depthWritten = true;
+		}
+		else {
+			if (!hasFailure) {
+				firstFailure = result;
+				hasFailure = true;
+			}
+			if (!report.failedStages.empty()) report.failedStages += ",";
+			report.failedStages += "depth";
+		}
+	}
+
+	if (hasFailure) {
+		report.failed = true;
+		report.failedCode = firstFailure.code;
+		report.failedMessage = firstFailure.message;
+		return firstFailure;
+	}
+	return MakeOk();
+}
+
 CaptureResult loadSessionSidecar(const std::string& sidecar_path, SidecarDocument& out)
 {
 	out = SidecarDocument();

@@ -2,6 +2,7 @@
 
 #include "globals.h"
 #include "capture_writers.h"
+#include "dx11_view_layout.h"
 
 class TextureBuffer
 {
@@ -11,7 +12,7 @@ class TextureBuffer
 	ID3D11Texture2D* texture;
 
 	D3D11_MAPPED_SUBRESOURCE mappedRes;
-	DXGI_FORMAT viewFormat;
+	ets2dc_capture::CapturedView view;
 	ets2dc_capture::SourceOrientation orientation;
 
 	ets2dc_capture::CaptureResult saveScreenshot(const char* fileName);
@@ -34,7 +35,7 @@ public:
 	bool valid;
 
 	TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* origTexture,
-		Type textureType, DXGI_FORMAT viewFormat, ets2dc_capture::SourceOrientation orientation);
+		Type textureType, const ets2dc_capture::CapturedView& view, ets2dc_capture::SourceOrientation orientation);
 	~TextureBuffer();
 
 	ets2dc_capture::CaptureResult analyze(ets2dc_capture::StreamMetadata& metadata,

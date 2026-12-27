@@ -100,7 +100,8 @@ CaptureResult ValidateDrFormats(PixelFormat resource, PixelFormat view)
 
 CaptureResult ValidateCommonBoundary(
 	uint32_t width, uint32_t height, size_t row_pitch, size_t byte_length,
-	uint32_t sample_count, uint32_t subresource, const uint8_t* data,
+	uint32_t sample_count, ViewDimension viewDimension, uint32_t mipLevel,
+	uint32_t arraySlice, uint32_t arraySize, uint32_t subresource, const uint8_t* data,
 	size_t activeRowBytes, uint64_t requestedPayloadBytes)
 {
 	if (data == nullptr) {
@@ -112,6 +113,23 @@ CaptureResult ValidateCommonBoundary(
 	if (sample_count != 1) {
 		return MakeError(CaptureErrorCode::MultisampleUnsupported,
 			"multisampled source is unsupported (sample_count=" + std::to_string(sample_count) + ")");
+	}
+	if (viewDimension != ViewDimension::Texture2D) {
+		return MakeError(CaptureErrorCode::UnsupportedViewDimension,
+			std::string("unsupported view dimension: ") + viewDimensionName(viewDimension)
+			+ " (only single-slice Texture2D views are supported)");
+	}
+	if (mipLevel != 0) {
+		return MakeError(CaptureErrorCode::UnsupportedSubresource,
+			"view mip level is unsupported (mip_level=" + std::to_string(mipLevel) + ")");
+	}
+	if (arraySlice != 0) {
+		return MakeError(CaptureErrorCode::UnsupportedSubresource,
+			"view array slice is unsupported (array_slice=" + std::to_string(arraySlice) + ")");
+	}
+	if (arraySize != 1) {
+		return MakeError(CaptureErrorCode::UnsupportedSubresource,
+			"view array size is unsupported (array_size=" + std::to_string(arraySize) + ")");
 	}
 	if (subresource != 0) {
 		return MakeError(CaptureErrorCode::UnsupportedSubresource,
@@ -296,6 +314,7 @@ const char* captureErrorName(CaptureErrorCode code)
 	case CaptureErrorCode::TruncatedSpan: return "truncated_span";
 	case CaptureErrorCode::UnsupportedResourceFormat: return "unsupported_resource_format";
 	case CaptureErrorCode::UnsupportedViewFormat: return "unsupported_view_format";
+	case CaptureErrorCode::UnsupportedViewDimension: return "unsupported_view_dimension";
 	case CaptureErrorCode::FormatMismatch: return "format_mismatch";
 	case CaptureErrorCode::MultisampleUnsupported: return "multisample_unsupported";
 	case CaptureErrorCode::UnsupportedSubresource: return "unsupported_subresource";
@@ -322,6 +341,18 @@ const char* orientationName(SourceOrientation orientation)
 	case SourceOrientation::Unknown: return "unknown";
 	}
 	return "unknown";
+}
+
+const char* viewDimensionName(ViewDimension dimension)
+{
+	switch (dimension) {
+	case ViewDimension::Texture2D: return "Texture2D";
+	case ViewDimension::Texture2DArray: return "Texture2DArray";
+	case ViewDimension::Texture2DMS: return "Texture2DMS";
+	case ViewDimension::Texture2DMSArray: return "Texture2DMSArray";
+	case ViewDimension::Other: return "Other";
+	}
+	return "Other";
 }
 
 const char* pixelFormatName(PixelFormat format)
@@ -376,7 +407,8 @@ CaptureResult analyzeColorInput(const ColorInput& input, ColorOutputInfo& info)
 	if (!geometry.ok()) return geometry;
 
 	CaptureResult boundary = ValidateCommonBoundary(input.width, input.height, input.row_pitch,
-		input.byte_length, input.sample_count, input.subresource, input.data,
+		input.byte_length, input.sample_count, input.view_dimension, input.mip_level,
+		input.array_slice, input.array_size, input.subresource, input.data,
 		static_cast<size_t>(activeRowBytes64), payloadBytes);
 	if (!boundary.ok()) return boundary;
 
@@ -407,7 +439,8 @@ CaptureResult analyzeDepthDpInput(const DepthInput& input, DepthOutputInfo& info
 	if (!geometry.ok()) return geometry;
 
 	CaptureResult boundary = ValidateCommonBoundary(input.width, input.height, input.row_pitch,
-		input.byte_length, input.sample_count, input.subresource, input.data,
+		input.byte_length, input.sample_count, input.view_dimension, input.mip_level,
+		input.array_slice, input.array_size, input.subresource, input.data,
 		static_cast<size_t>(activeRowBytes64), payloadBytes);
 	if (!boundary.ok()) return boundary;
 
@@ -462,7 +495,8 @@ CaptureResult analyzeDepthDrInput(const DepthInput& input, DepthOutputInfo& info
 	if (!geometry.ok()) return geometry;
 
 	CaptureResult boundary = ValidateCommonBoundary(input.width, input.height, input.row_pitch,
-		input.byte_length, input.sample_count, input.subresource, input.data,
+		input.byte_length, input.sample_count, input.view_dimension, input.mip_level,
+		input.array_slice, input.array_size, input.subresource, input.data,
 		static_cast<size_t>(activeRowBytes64), payloadBytes);
 	if (!boundary.ok()) return boundary;
 

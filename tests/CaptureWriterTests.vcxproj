@@ -91,11 +91,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\capture_writers.h" />
+    <ClInclude Include="..\dx11_view_layout.h" />
     <ClInclude Include="..\session_metadata.h" />
     <ClInclude Include="independent_reader.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\capture_writers.cpp" />
+    <ClCompile Include="..\dx11_view_layout.cpp" />
     <ClCompile Include="..\session_metadata.cpp" />
     <ClCompile Include="capture_writer_tests.cpp" />
     <ClCompile Include="independent_reader.cpp" />

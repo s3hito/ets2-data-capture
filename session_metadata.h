@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 #include "capture_writers.h"
@@ -63,6 +64,34 @@ private:
 };
 
 CaptureResult loadSessionSidecar(const std::string& sidecar_path, SidecarDocument& out);
+
+// CPU-only snapshot publication helper used by ETS2Hook::saveBuffer(). It
+// prepares the sidecar before invoking output save hooks and propagates every
+// failed CaptureResult with the failing stage/stream recorded.
+struct SnapshotSaveHooks {
+	std::function<CaptureResult(const std::string&)> saveColor;
+	std::function<CaptureResult(const std::string&)> saveDepth;
+};
+
+struct SnapshotWriteReport {
+	bool sidecarPrepared = false;
+	bool colorWritten = false;
+	bool depthWritten = false;
+	bool failed = false;
+	std::string failedStages; // comma-separated: sidecar,color,depth
+	CaptureErrorCode failedCode = CaptureErrorCode::Ok;
+	std::string failedMessage;
+};
+
+CaptureResult writeSnapshotOutputs(SessionSidecar& sidecar,
+	const std::string& session_directory,
+	const std::string& base_name,
+	const std::string& snapshot_name,
+	const StreamMetadata* color,
+	const StreamMetadata* depth,
+	const DepthStats* depth_stats,
+	const SnapshotSaveHooks& hooks,
+	SnapshotWriteReport& report);
 
 struct ImportDecision {
 	bool apply_reverse_rows = false;

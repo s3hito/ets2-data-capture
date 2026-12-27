@@ -49,3 +49,4 @@ Navigation docs — `docs/rules/agent-onboarding.md`, `docs/rules/gotchas.md`, `
 5. Confirm the change is reachable from a navigation doc; add new traps to `docs/rules/gotchas.md`.
 6. Keep docs anti-bloated: present state over chronology; split files over 300 lines into an indexed folder; never prune active contracts, defaults, invariants, traps, or ADR links.
 7. Run the documentation audit (`audit_docs.py`) and an isolated x64 build; do not claim live ETS2 verification unless it actually ran.
+8. Commit the changes using git.

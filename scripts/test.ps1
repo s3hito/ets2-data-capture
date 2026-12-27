@@ -71,9 +71,14 @@ if ($Session12Dir) {
     $testArgs += @('--session12-dir', $Session12Dir)
 }
 
-& $ExePath @testArgs
+$TestLogPath = Join-Path $ConfigDir ("tests-$Configuration.log")
+& $ExePath @testArgs *> $TestLogPath
 $TestExit = $LASTEXITCODE
-if ($TestExit -ne 0) {
-    Fail "CaptureWriterTests failed with exit code $TestExit"
+if (Test-Path -LiteralPath $TestLogPath) {
+    Get-Content -LiteralPath $TestLogPath | ForEach-Object { Write-Host $_ }
 }
+if ($TestExit -ne 0) {
+    Fail "CaptureWriterTests failed with exit code $TestExit; log: $TestLogPath"
+}
+Write-Host "test: log=$TestLogPath"
 exit 0

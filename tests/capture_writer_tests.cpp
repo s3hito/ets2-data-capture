@@ -1,4 +1,5 @@
 #include "capture_writers.h"
+#include "dx11_view_layout.h"
 #include "session_metadata.h"
 #include "independent_reader.h"
 
@@ -875,6 +876,119 @@ int main(int argc, char** argv)
         expectError(analyzeDepthDrInput(badDr, dout), CaptureErrorCode::TruncatedSpan, "DR truncated final row");
     });
 
+    runner.run("view_layout.rtv_dsv_descriptor_mapping", [&] {
+        D3D11_TEXTURE2D_DESC resource = {};
+        resource.Width = 4;
+        resource.Height = 3;
+        resource.MipLevels = 3;
+        resource.ArraySize = 2;
+        resource.Format = DXGI_FORMAT_R8G8B8A8_TYPELESS;
+
+        D3D11_RENDER_TARGET_VIEW_DESC rtv = {};
+        rtv.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        rtv.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+        rtv.Texture2D.MipSlice = 0;
+        CapturedView v = DescribeRenderTargetView(rtv, resource);
+        CHECK_MSG(v.format == DXGI_FORMAT_R8G8B8A8_UNORM && v.dimension == ViewDimension::Texture2D
+            && v.mip_level == 0 && v.array_slice == 0 && v.array_size == 1 && v.subresource == 0,
+            "RTV Texture2D mip0 mapping");
+
+        rtv.Texture2D.MipSlice = 1;
+        v = DescribeRenderTargetView(rtv, resource);
+        CHECK_MSG(v.mip_level == 1 && v.subresource == 1, "RTV Texture2D mip1 subresource");
+
+        rtv.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+        rtv.Texture2DArray.MipSlice = 1;
+        rtv.Texture2DArray.FirstArraySlice = 1;
+        rtv.Texture2DArray.ArraySize = 2;
+        v = DescribeRenderTargetView(rtv, resource);
+        CHECK_MSG(v.dimension == ViewDimension::Texture2DArray && v.mip_level == 1
+            && v.array_slice == 1 && v.array_size == 2 && v.subresource == 4,
+            "RTV Texture2DArray mapping");
+
+        rtv.Format = DXGI_FORMAT_UNKNOWN;
+        v = DescribeRenderTargetView(rtv, resource);
+        CHECK_MSG(v.format == DXGI_FORMAT_R8G8B8A8_TYPELESS, "RTV format fallback");
+
+        rtv.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        rtv.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMS;
+        v = DescribeRenderTargetView(rtv, resource);
+        CHECK_MSG(v.dimension == ViewDimension::Texture2DMS && v.subresource == 0, "RTV MSAA mapping");
+
+        rtv.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY;
+        rtv.Texture2DMSArray.FirstArraySlice = 1;
+        rtv.Texture2DMSArray.ArraySize = 2;
+        v = DescribeRenderTargetView(rtv, resource);
+        CHECK_MSG(v.dimension == ViewDimension::Texture2DMSArray && v.array_slice == 1 && v.array_size == 2,
+            "RTV MSAA array mapping");
+
+        D3D11_DEPTH_STENCIL_VIEW_DESC dsv = {};
+        dsv.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+        dsv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+        dsv.Texture2D.MipSlice = 0;
+        v = DescribeDepthStencilView(dsv, resource);
+        CHECK_MSG(v.format == DXGI_FORMAT_D24_UNORM_S8_UINT && v.dimension == ViewDimension::Texture2D
+            && v.mip_level == 0 && v.array_slice == 0 && v.array_size == 1 && v.subresource == 0,
+            "DSV Texture2D mapping");
+
+        dsv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DARRAY;
+        dsv.Texture2DArray.MipSlice = 2;
+        dsv.Texture2DArray.FirstArraySlice = 1;
+        dsv.Texture2DArray.ArraySize = 1;
+        v = DescribeDepthStencilView(dsv, resource);
+        CHECK_MSG(v.dimension == ViewDimension::Texture2DArray && v.mip_level == 2
+            && v.array_slice == 1 && v.array_size == 1 && v.subresource == 5,
+            "DSV Texture2DArray mapping");
+
+        dsv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY;
+        dsv.Texture2DMSArray.FirstArraySlice = 1;
+        dsv.Texture2DMSArray.ArraySize = 2;
+        v = DescribeDepthStencilView(dsv, resource);
+        CHECK_MSG(v.dimension == ViewDimension::Texture2DMSArray && v.array_slice == 1 && v.array_size == 2,
+            "DSV MSAA array mapping");
+    });
+
+    runner.run("boundary.unsupported_view_configurations", [&] {
+        MappedColor mc = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        ColorInput ci = makeColorInput(mc, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown);
+        ColorOutputInfo cout;
+        ColorInput bad = ci; bad.view_dimension = ViewDimension::Texture2DArray;
+        expectError(analyzeColorInput(bad, cout), CaptureErrorCode::UnsupportedViewDimension, "color array view");
+        bad = ci; bad.view_dimension = ViewDimension::Texture2DMS;
+        expectError(analyzeColorInput(bad, cout), CaptureErrorCode::UnsupportedViewDimension, "color MSAA view");
+        bad = ci; bad.view_dimension = ViewDimension::Other;
+        expectError(analyzeColorInput(bad, cout), CaptureErrorCode::UnsupportedViewDimension, "color other view");
+        bad = ci; bad.mip_level = 1;
+        expectError(analyzeColorInput(bad, cout), CaptureErrorCode::UnsupportedSubresource, "color mip > 0");
+        bad = ci; bad.array_slice = 1;
+        expectError(analyzeColorInput(bad, cout), CaptureErrorCode::UnsupportedSubresource, "color array slice > 0");
+        bad = ci; bad.array_size = 2;
+        expectError(analyzeColorInput(bad, cout), CaptureErrorCode::UnsupportedSubresource, "color array size > 1");
+
+        MappedDp md = makeDpMapped(4, kHeight, 0);
+        DepthInput di = makeDpInput(md, SourceOrientation::TopDown);
+        DepthOutputInfo dout;
+        DepthInput badD = di; badD.view_dimension = ViewDimension::Texture2DArray;
+        expectError(analyzeDepthDpInput(badD, dout), CaptureErrorCode::UnsupportedViewDimension, "DP array view");
+        badD = di; badD.mip_level = 1;
+        expectError(analyzeDepthDpInput(badD, dout), CaptureErrorCode::UnsupportedSubresource, "DP mip > 0");
+        badD = di; badD.array_slice = 1;
+        expectError(analyzeDepthDpInput(badD, dout), CaptureErrorCode::UnsupportedSubresource, "DP array slice > 0");
+        badD = di; badD.array_size = 2;
+        expectError(analyzeDepthDpInput(badD, dout), CaptureErrorCode::UnsupportedSubresource, "DP array size > 1");
+
+        MappedDr mr = makeDrMapped(4, kHeight, 0, standardZPattern(4, kHeight));
+        DepthInput dri = makeDrInput(mr, SourceOrientation::TopDown);
+        DepthInput badDr = dri; badDr.view_dimension = ViewDimension::Texture2DArray;
+        expectError(analyzeDepthDrInput(badDr, dout), CaptureErrorCode::UnsupportedViewDimension, "DR array view");
+        badDr = dri; badDr.mip_level = 1;
+        expectError(analyzeDepthDrInput(badDr, dout), CaptureErrorCode::UnsupportedSubresource, "DR mip > 0");
+        badDr = dri; badDr.array_slice = 1;
+        expectError(analyzeDepthDrInput(badDr, dout), CaptureErrorCode::UnsupportedSubresource, "DR array slice > 0");
+        badDr = dri; badDr.array_size = 2;
+        expectError(analyzeDepthDrInput(badDr, dout), CaptureErrorCode::UnsupportedSubresource, "DR array size > 1");
+    });
+
     runner.run("boundary.multisample_subresource_and_formats", [&] {
         MappedColor mc = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
         ColorInput ci = makeColorInput(mc, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown);
@@ -1042,6 +1156,70 @@ int main(int argc, char** argv)
         CaptureResult result = sidecar.prepareSnapshot("snap", &ci.metadata, nullptr, nullptr, "snap.bmp", "");
         expectError(result, CaptureErrorCode::MetadataWriteFailed, "sidecar write failure");
         CHECK_MSG(sidecar.profiles().empty() && sidecar.snapshots().empty(), "failed metadata write must not commit in-memory records");
+    });
+
+    runner.run("snapshot.writer_failure_propagation", [&] {
+        fs::path dir = caseDir("snapshot_propagation");
+        SessionSidecar sidecar;
+        MappedColor mc = makeColorMapped(4, kHeight, 0, PixelFormat::R8G8B8A8_UNORM);
+        ColorOutputInfo ci;
+        expectOk(analyzeColorInput(makeColorInput(mc, PixelFormat::R8G8B8A8_UNORM, SourceOrientation::TopDown), ci), "color");
+        MappedDp md = makeDpMapped(4, kHeight, 0);
+        DepthOutputInfo di;
+        expectOk(analyzeDepthDpInput(makeDpInput(md, SourceOrientation::BottomUp), di), "depth");
+
+        int colorCalls = 0;
+        int depthCalls = 0;
+        SnapshotSaveHooks okHooks;
+        okHooks.saveColor = [&](const std::string&) { colorCalls++; return CaptureResult{}; };
+        okHooks.saveDepth = [&](const std::string&) { depthCalls++; return CaptureResult{}; };
+        SnapshotWriteReport report;
+        CaptureResult result = writeSnapshotOutputs(sidecar, dir.u8string(), baseName(dir, "ok"), "ok",
+            &ci.metadata, &di.metadata, &di.stats, okHooks, report);
+        expectOk(result, "writeSnapshotOutputs success");
+        CHECK_MSG(report.sidecarPrepared && report.colorWritten && report.depthWritten && !report.failed,
+            "success report flags");
+        CHECK_MSG(colorCalls == 1 && depthCalls == 1, "success hooks called once each");
+
+        SnapshotSaveHooks colorFail;
+        colorFail.saveColor = [&](const std::string&) {
+            return CaptureResult{ CaptureErrorCode::IoWriteFailed, "simulated color write failure" };
+        };
+        colorFail.saveDepth = [&](const std::string&) { depthCalls++; return CaptureResult{}; };
+        report = SnapshotWriteReport();
+        result = writeSnapshotOutputs(sidecar, dir.u8string(), baseName(dir, "colorfail"), "colorfail",
+            &ci.metadata, &di.metadata, &di.stats, colorFail, report);
+        expectError(result, CaptureErrorCode::IoWriteFailed, "color failure propagated");
+        CHECK_MSG(report.failed && report.sidecarPrepared && !report.colorWritten && report.depthWritten,
+            "color failure report flags");
+        CHECK_MSG(report.failedStages == "color" && report.failedMessage.find("simulated color") != std::string::npos,
+            "color failure stage/message");
+
+        SnapshotSaveHooks depthFail;
+        depthFail.saveColor = [&](const std::string&) { return CaptureResult{}; };
+        depthFail.saveDepth = [&](const std::string&) {
+            return CaptureResult{ CaptureErrorCode::IoOpenFailed, "simulated depth open failure" };
+        };
+        report = SnapshotWriteReport();
+        result = writeSnapshotOutputs(sidecar, dir.u8string(), baseName(dir, "depthfail"), "depthfail",
+            &ci.metadata, &di.metadata, &di.stats, depthFail, report);
+        expectError(result, CaptureErrorCode::IoOpenFailed, "depth failure propagated");
+        CHECK_MSG(report.failed && report.colorWritten && !report.depthWritten && report.failedStages == "depth",
+            "depth failure report flags/stage");
+
+        fs::path failDir = caseDir("snapshot_sidecar_fail");
+        fs::create_directories(failDir / kSessionSidecarFileName);
+        SessionSidecar badSidecar;
+        int sidecarFailCalls = 0;
+        SnapshotSaveHooks countingHooks;
+        countingHooks.saveColor = [&](const std::string&) { sidecarFailCalls++; return CaptureResult{}; };
+        countingHooks.saveDepth = [&](const std::string&) { sidecarFailCalls++; return CaptureResult{}; };
+        report = SnapshotWriteReport();
+        result = writeSnapshotOutputs(badSidecar, failDir.u8string(), baseName(failDir), "snap",
+            &ci.metadata, &di.metadata, &di.stats, countingHooks, report);
+        expectError(result, CaptureErrorCode::MetadataWriteFailed, "sidecar failure propagated");
+        CHECK_MSG(report.failed && !report.sidecarPrepared && report.failedStages == "sidecar"
+            && sidecarFailCalls == 0, "sidecar failure must skip writer hooks");
     });
 
     // --- Marked output / unmarked import profiles. ---

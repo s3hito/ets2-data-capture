@@ -203,6 +203,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
     <ClInclude Include="ETS2Hook.h" />
     <ClInclude Include="capture_writers.h" />
     <ClInclude Include="config.h" />
+    <ClInclude Include="dx11_view_layout.h" />
     <ClInclude Include="globals.h" />
     <ClInclude Include="session_metadata.h" />
     <ClInclude Include="half.hpp" />
@@ -248,6 +249,7 @@ if exist "$(ETS_STEAM_PROGRAM_FOLDER)" xcopy /R /Y /I "$(ProjectDir)$(PlatformSh
     <ClCompile Include="capture_writers.cpp" />
     <ClCompile Include="config.cpp" />
     <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="dx11_view_layout.cpp" />
     <ClCompile Include="ets2dc_dx11hook.cpp" />
     <ClCompile Include="ets2dc_imgui.cpp" />
     <ClCompile Include="ets2dc_telemetry.cpp" />

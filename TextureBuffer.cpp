@@ -21,8 +21,8 @@ ets2dc_capture::PixelFormat ToPixelFormat(DXGI_FORMAT format)
 } // namespace
 
 TextureBuffer::TextureBuffer(ID3D11Device* pDevice, ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* origTexture,
-	Type type, DXGI_FORMAT viewFormat, ets2dc_capture::SourceOrientation orientation)
-	: texture(nullptr), valid(false), type(type), viewFormat(viewFormat), orientation(orientation)
+	Type type, const ets2dc_capture::CapturedView& view, ets2dc_capture::SourceOrientation orientation)
+	: texture(nullptr), valid(false), type(type), view(view), orientation(orientation)
 {
 	assert(origTexture != nullptr);
 
@@ -98,7 +98,7 @@ ets2dc_capture::CaptureResult TextureBuffer::buildInput(ets2dc_capture::ColorInp
 	const uint8_t* bytes = reinterpret_cast<const uint8_t*>(mappedRes.pData);
 	const size_t byteLength = mappedSpanLength();
 	const ets2dc_capture::PixelFormat resourceFormat = ToPixelFormat(desc.Format);
-	const ets2dc_capture::PixelFormat viewPxFormat = ToPixelFormat(viewFormat);
+	const ets2dc_capture::PixelFormat viewPxFormat = ToPixelFormat(view.format);
 
 	if (type == Type::Color) {
 		if (color == nullptr) {
@@ -111,7 +111,11 @@ ets2dc_capture::CaptureResult TextureBuffer::buildInput(ets2dc_capture::ColorInp
 		color->row_pitch = static_cast<size_t>(mappedRes.RowPitch);
 		color->resource_format = resourceFormat;
 		color->view_format = viewPxFormat;
-		color->subresource = 0;
+		color->view_dimension = view.dimension;
+		color->mip_level = view.mip_level;
+		color->array_slice = view.array_slice;
+		color->array_size = view.array_size;
+		color->subresource = view.subresource;
 		color->sample_count = desc.SampleDesc.Count;
 		color->orientation = orientation;
 		return { ets2dc_capture::CaptureErrorCode::Ok, std::string() };
@@ -126,7 +130,11 @@ ets2dc_capture::CaptureResult TextureBuffer::buildInput(ets2dc_capture::ColorInp
 	depth->row_pitch = static_cast<size_t>(mappedRes.RowPitch);
 	depth->resource_format = resourceFormat;
 	depth->view_format = viewPxFormat;
-	depth->subresource = 0;
+	depth->view_dimension = view.dimension;
+	depth->mip_level = view.mip_level;
+	depth->array_slice = view.array_slice;
+	depth->array_size = view.array_size;
+	depth->subresource = view.subresource;
 	depth->sample_count = desc.SampleDesc.Count;
 	depth->orientation = orientation;
 	return { ets2dc_capture::CaptureErrorCode::Ok, std::string() };

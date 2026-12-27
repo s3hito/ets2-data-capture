@@ -6,7 +6,7 @@ Keep ETS2Hook.cpp selection, timing and fallback unchanged. Limit the adapter to
 
 ## 1. Define the input boundary
 
-- [x] Pass a byte span represented by pointer and length, dimensions, byte pitch, resource and view formats, subresource, sample count and orientation. Check arithmetic before accessing memory or narrowing header fields. Reject zero dimensions, short pitch, truncated final rows, unsupported views, MSAA and untested subresources with a reason.
+- [x] Pass a byte span represented by pointer and length, dimensions, byte pitch, resource and view formats, view dimension/mip level/array slice+size, resolved subresource, sample count and orientation. Check arithmetic before accessing memory or narrowing header fields. Reject zero dimensions, short pitch, truncated final rows, unsupported views (non-`Texture2D`, mip > 0, array slice != 0/size != 1), MSAA and untested subresources with a reason. RTV/DSV descriptors are inspected in `ETS2Hook` via `dx11_view_layout.*`; `subresource` is resolved, not hardcoded.
 - [x] Resolve orientation per source. For each output row y choose source row y or height − 1 − y, then multiply by byte pitch. Read only active pixels. Use top-left output with x right and y down for verified layouts.
 - [x] Keep the observed BMP upright. Reverse only the identified inverted DP input. Provide explicit orientation via config.h/config.cpp if descriptors cannot identify the profile. Unknown orientation stays unverified and must not silently acquire a verified origin. Never inherit DP settings for DR.
 
@@ -29,4 +29,11 @@ Keep ETS2Hook.cpp selection, timing and fallback unchanged. Limit the adapter to
 
 - [x] Run all M0 widths, pitches and orientations through each codec. Replace expected failures with passing assertions while retaining legacy reader fixtures. Verify corner positions, channel order, padding and bounds errors. → [evidence](m1-evidence.md)
 - [x] If available, run the [historical comparison](rewrite-proposal.md#existing-recordings) read-only on session 12 frame 2. Expect reversed rows to outperform stored rows (historically 73.1% versus 6.7%). Record a skip if absent. → `integration.session12_*` tests; missing fixture reports skip.
-- [ ] Inspect a fresh game pair and sidecar before claiming live correction. Record DR separately. Offline results allow [M2](m2-durability.md) engineering while live checks remain open. → **Not run / open** (no live ETS2 session in this environment).
+- [ ] Inspect a fresh game pair and sidecar before claiming live correction. Record DR separately. Offline results allow [M2](m2-durability.md) engineering while live checks remain open. → **Not run / open**: ETS2 installation and old plugin DLL are present, but no live/interactive run was performed and the game installation was not modified (verification rule); DR stays explicitly `unknown`/unverified.
+
+## Review follow-ups
+
+- [x] `TextureBuffer`/`ETS2Hook` inspect actual RTV/DSV descriptors (dimension, mip slice, array slice/size, resolved subresource) and reject unsupported GPU view configurations (`dx11_view_layout.*` + CPU boundary); regression tests cover descriptor mapping and rejection.
+- [x] `ETS2Hook::saveBuffer()` checks every `CaptureResult` through CPU-only `writeSnapshotOutputs` and reports failed snapshot stage/stream/code/message accurately; regression test covers sidecar/color/depth failure propagation and hook skipping on metadata failure.
+- [x] Removed unused `TakeScreenshot1()` swap-chain capture bypass path (no sidecar workflow) from `ETS2Hook.h/.cpp`.
+- [x] Updated checklists, evidence and current-state; documented combined M0+M1 commit deviation without rewriting history.
