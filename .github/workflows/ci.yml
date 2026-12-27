@@ -60,7 +60,7 @@ jobs:
         with:
           name: evidence-${{ matrix.configuration }}
           path: |
-            ${{ env.RUNNER_TEMP }}/ets2dc-build/${{ matrix.configuration }}/build-*.log
-            ${{ env.RUNNER_TEMP }}/ets2dc-build/${{ matrix.configuration }}/build-summary-*.log
-            ${{ env.RUNNER_TEMP }}/ets2dc-build/${{ matrix.configuration }}/exports-*.log
-            ${{ env.RUNNER_TEMP }}/ets2dc-tests/${{ matrix.configuration }}/tests-*.log
+            ${{ runner.temp }}/ets2dc-build/${{ matrix.configuration }}/build-*.log
+            ${{ runner.temp }}/ets2dc-build/${{ matrix.configuration }}/build-summary-*.log
+            ${{ runner.temp }}/ets2dc-build/${{ matrix.configuration }}/exports-*.log
+            ${{ runner.temp }}/ets2dc-tests/${{ matrix.configuration }}/tests-*.log

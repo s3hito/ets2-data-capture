@@ -54,7 +54,27 @@ function Expand-GitArchive([string]$GitDir, [string]$Revision, [string[]]$Paths,
         if ($LASTEXITCODE -ne 0) {
             Fail "git archive failed in $GitDir for revision $Revision"
         }
-        Expand-Archive -LiteralPath $archive -DestinationPath $Destination -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($archive)
+        try {
+            $destFull = [System.IO.Path]::GetFullPath($Destination).TrimEnd('\') + '\'
+            foreach ($entry in $zip.Entries) {
+                if ([string]::IsNullOrEmpty($entry.Name)) { continue }
+                $relative = $entry.FullName -replace '/', '\'
+                $target = [System.IO.Path]::GetFullPath((Join-Path $Destination $relative))
+                if (-not $target.StartsWith($destFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    Fail "archive entry escapes staging directory: $($entry.FullName)"
+                }
+                $parent = Split-Path -Parent $target
+                if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+                    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+                }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+            }
+        }
+        finally {
+            $zip.Dispose()
+        }
     }
     finally {
         if (Test-Path -LiteralPath $archive) {
