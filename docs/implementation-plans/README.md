@@ -18,7 +18,7 @@ Record changed files, commands, results, remaining risks and pending live checks
 
 ## Completed phases
 
-- [M0 — Reproduce the baseline](m0-baseline.md) ([evidence](m0-evidence.md), [hosted CI run](https://github.com/s3hito/ets2-data-capture/actions/runs/52158475772)): all checks complete. Kept in place for link stability rather than moved to `archive/` yet.
+- [M0 — Reproduce the baseline](m0-baseline.md) ([evidence](m0-evidence.md), [hosted CI run](https://github.com/s3hito/ets2-data-capture/actions/runs/52161786304)): all checks complete. Kept in place for link stability rather than moved to `archive/` yet.
 - M1 offline + review follow-ups complete; fresh in-game pair/sidecar and DR validation remain open (M3).
 
 ## Archived completed phases

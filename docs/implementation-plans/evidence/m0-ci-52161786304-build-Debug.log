@@ -1,0 +1,60 @@
+
+  stage_kiero: staged kiero 35d4e4f7510f9123646f759beede172d22a85650 and MinHook 8fda4f5481fed5797dc2651cd91e238e9b3928c6 into D:\a\_temp\ets2dc-build\Debug\obj\kiero_stage (KIERO_INCLUDE_D3D11=1, KIERO_USE_MINHOOK=1)
+  capture_writers.cpp
+  config.cpp
+  dllmain.cpp
+  dx11_view_layout.cpp
+  ets2dc_dx11hook.cpp
+  ets2dc_imgui.cpp
+  ets2dc_telemetry.cpp
+  ETS2Hook.cpp
+  imgui.cpp
+  imgui_demo.cpp
+  imgui_draw.cpp
+  imgui_impl_dx11.cpp
+  imgui_impl_win32.cpp
+  imgui_tables.cpp
+  imgui_widgets.cpp
+  kiero.cpp
+  session_metadata.cpp
+  TelemetryFile.cpp
+  TextureBuffer.cpp
+  utils.cpp
+  Generating Code...
+  buffer.c
+  hde32.c
+  hde64.c
+  hook.c
+  trampoline.c
+  Generating Code...
+     Creating library D:\a\_temp\ets2dc-build\Debug\bin\ETS2DataCapture.lib and object D:\a\_temp\ets2dc-build\Debug\bin\ETS2DataCapture.exp
+  ETS2DataCapture.vcxproj -> D:\a\_temp\ets2dc-build\Debug\bin\ETS2DataCapture.dll
+  capture_writers.cpp
+  dx11_view_layout.cpp
+  session_metadata.cpp
+  capture_writer_tests.cpp
+  independent_reader.cpp
+  Generating Code...
+  CaptureWriterTests.vcxproj -> D:\a\_temp\ets2dc-build\Debug\bin\CaptureWriterTests.exe
+  TextureBuffer.cpp
+  capture_writers.cpp
+  dx11_view_layout.cpp
+  session_metadata.cpp
+  adapter_integration_tests.cpp
+  independent_reader.cpp
+  Generating Code...
+  AdapterIntegrationTests.vcxproj -> D:\a\_temp\ets2dc-build\Debug\bin\AdapterIntegrationTests.exe
+
+build: Debug|x64 OK
+build: DLL=D:\a\_temp\ets2dc-build\Debug\bin\ETS2DataCapture.dll
+build: tests=D:\a\_temp\ets2dc-build\Debug\bin\CaptureWriterTests.exe
+build: adapter_tests=D:\a\_temp\ets2dc-build\Debug\bin\AdapterIntegrationTests.exe
+build: staged kiero=D:\a\_temp\ets2dc-build\Debug\obj\kiero_stage
+build: staged kiero pinned=35d4e4f7510f9123646f759beede172d22a85650
+build: effective flags KIERO_INCLUDE_D3D11=1 KIERO_USE_MINHOOK=1
+build: include trace verified - kiero.h from D:\a\_temp\ets2dc-build\Debug\obj\kiero_stage\kiero.h (plus MinHook.h from staged tree)
+build: exports verified - exactly scs_telemetry_init and scs_telemetry_shutdown
+build: export report=D:\a\_temp\ets2dc-build\Debug\exports-Debug.log
+build: log=D:\a\_temp\ets2dc-build\Debug\build-Debug-full.log
+build: concise log=D:\a\_temp\ets2dc-build\Debug\build-Debug.log
+build: deployment disabled, no plugin install and no kiero submodule diff

@@ -1,0 +1,61 @@
+[PASS]  legacy_reader.all_goldens_dimensions_and_magic
+[PASS]  legacy_reader.bmp_w4_declared_vs_actual
+[PASS]  legacy_reader.dp_dr_headers_explicit_offsets
+[PASS]  color.bmp_w3_rgba8_top-down
+[PASS]  color.bmp_w3_rgba8_bottom-up
+[PASS]  color.bmp_w3_bgra8_top-down
+[PASS]  color.bmp_w3_bgra8_bottom-up
+[PASS]  color.bmp_w4_rgba8_top-down
+[PASS]  color.bmp_w4_rgba8_bottom-up
+[PASS]  color.bmp_w4_bgra8_top-down
+[PASS]  color.bmp_w4_bgra8_bottom-up
+[PASS]  color.bmp_w1919_rgba8_top-down
+[PASS]  color.bmp_w1919_rgba8_bottom-up
+[PASS]  color.bmp_w1919_bgra8_top-down
+[PASS]  color.bmp_w1919_bgra8_bottom-up
+[PASS]  color.typeless_resource_supported
+[PASS]  depth.dp_w3_top-down
+[PASS]  depth.dp_w3_bottom-up
+[PASS]  depth.dp_w4_top-down
+[PASS]  depth.dp_w4_bottom-up
+[PASS]  depth.dp_w1919_top-down
+[PASS]  depth.dp_w1919_bottom-up
+[PASS]  depth.dp_typeless_resource_supported
+[PASS]  depth.dr_w3_top-down
+[PASS]  depth.dr_w3_bottom-up
+[PASS]  depth.dr_w4_top-down
+[PASS]  depth.dr_w4_bottom-up
+[PASS]  depth.dr_w1919_top-down
+[PASS]  depth.dr_w1919_bottom-up
+[PASS]  depth.dr_extrema_above_one
+[PASS]  depth.dr_extrema_below_zero
+[PASS]  depth.dr_extrema_constant
+[PASS]  depth.dr_mixed_nan_infinity
+[PASS]  depth.dr_no_finite_samples_rejected
+[PASS]  orientation.unknown_unverified_color
+[PASS]  orientation.unknown_unverified_dp
+[PASS]  orientation.unknown_unverified_dr
+[PASS]  boundary.null_pointer
+[PASS]  boundary.zero_dimensions_and_short_pitch_and_truncation
+[PASS]  view_layout.rtv_dsv_descriptor_mapping
+[PASS]  boundary.unsupported_view_configurations
+[PASS]  boundary.multisample_subresource_and_formats
+[PASS]  boundary.header_overflow_and_io_errors
+[PASS]  sidecar.schema_profiles_and_snapshots
+[PASS]  sidecar.source_change_creates_new_profile
+[PASS]  sidecar.source_type_change_dp_to_dr_creates_new_profile
+[PASS]  sidecar.metadata_write_failure_rolls_back
+[PASS]  sidecar.reopen_preserves_existing_metadata
+[PASS]  sidecar.revisit_refuses_invalid_or_incompatible_metadata
+[PASS]  sidecar.duplicate_snapshot_id_rejected_across_profile_changes
+        sidecar 300 same-profile snapshots: 22 ms
+[PASS]  sidecar.many_snapshots_linear_append
+[PASS]  snapshot.writer_failure_propagation
+[PASS]  import.marked_output_no_second_flip
+[PASS]  import.unmarked_requires_explicit_profile
+[PASS]  import.sidecar_errors_and_stream_checks
+[PASS]  orientation.parse_values
+[SKIP]  integration.session12_frame2_orientation — optional session 12 frame 2 fixture not found at D:\a\_temp\no-session12-fixture
+[SKIP]  integration.session12_unmarked_requires_explicit_profile — optional session 12 frame 2 fixture not found at D:\a\_temp\no-session12-fixture
+
+Summary: passed=56 skipped=2 failed=0

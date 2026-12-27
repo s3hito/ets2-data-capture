@@ -1,0 +1,6 @@
+[PASS]  adapter.staging_create_failure_invalidates_buffer
+[PASS]  adapter.mapping_failure_invalidates_buffer
+[PASS]  adapter.warp_color_dp_worker_filesystem_sidecar
+[PASS]  adapter.warp_dr_worker_output
+
+Summary: passed=4 skipped=0 failed=0
