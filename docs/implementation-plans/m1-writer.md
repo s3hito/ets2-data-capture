@@ -1,6 +1,6 @@
 # M1 — Correct the writer
 
-[Plan index](README.md) · Requires [M0](m0-baseline.md) fixtures · Implemented offline; live fresh-pair check open ([evidence](m1-evidence.md))
+[Plan index](README.md) · Requires [M0](m0-baseline.md) fixtures · Offline + review follow-ups complete; live fresh-pair check open ([evidence](m1-evidence.md))
 
 Keep ETS2Hook.cpp selection, timing and fallback unchanged. Limit the adapter to passing layout and profile information into CPU codecs extracted from TextureBuffer.cpp.
 

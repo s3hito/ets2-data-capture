@@ -68,16 +68,25 @@ Historical byte expectations are verified separately (`legacy_golden.*_tight`, `
   - [`m0-exports-Release.log`](evidence/m0-exports-Release.log), [`m0-exports-Debug.log`](evidence/m0-exports-Debug.log)
   - [`m0-tests-Release.log`](evidence/m0-tests-Release.log), [`m0-tests-Debug.log`](evidence/m0-tests-Debug.log), [`m0-tests-Release-missing-fixture.log`](evidence/m0-tests-Release-missing-fixture.log)
 - `scripts/build.ps1` now runs `scripts/check_exports.ps1` on each built DLL and fails unless exactly `scs_telemetry_init`/`scs_telemetry_shutdown` are exported; `scripts/test.ps1` writes `tests-<Configuration>.log`.
-- CI workflow confirms the build summary claims (effective Kiero flags `1/1`, staged include trace, export match, deployment disabled/no vendor diff), checks submodules and working tree are unchanged, and uploads `evidence-Debug`/`evidence-Release` artifacts. Hosted run/artifact links: **pending first push run** (update below with actual run id and URLs).
-- Follow-up implementation fixes (separate commit after `b6365a8`): actual RTV/DSV view descriptor inspection + resolved subresource and rejection of mip/array/MS view configurations (`dx11_view_layout.*`, `capture_writers.*`, `ETS2Hook.*`), CPU helper `writeSnapshotOutputs` with `CaptureResult` propagation for failed snapshots, expanded regression tests (54 passed with session 12 fixture; 52 passed/2 skipped without), and removal of unused `TakeScreenshot1()` sidecar bypass.
+- CI workflow confirms the build summary claims (effective Kiero flags `1/1`, staged include trace, export match, deployment disabled/no vendor diff), checks submodules and working tree are unchanged, and uploads `evidence-Debug`/`evidence-Release` artifacts.
+- **Hosted GitHub Actions CI:** run [`52158475772`](https://github.com/s3hito/ets2-data-capture/actions/runs/52158475772) on head `fb01257` (push to fork `s3hito/ets2-data-capture`, because `s3hito` has `READ` only on upstream `dmariaa/ets2-data-capture`; upstream was not updated) — **success** for both `windows-x64 (Debug)` and `windows-x64 (Release)`:
+  - clean recursive checkout (`actions/checkout@v4`, `submodules: recursive`), MSBuild v142
+  - Isolated build pass 1 + pass 2 (same work directory, `/t:Rebuild`, stale staging check, deployment paths absent) success
+  - Confirm build verification claims: effective flags `KIERO_INCLUDE_D3D11=1 KIERO_USE_MINHOOK=1`, staged include trace, exact two SCS exports, deployment/vendor claims present
+  - GPU-independent tests: `passed=52 skipped=2 failed=0` (missing session 12 fixture reported skip) both configs
+  - vendor submodules and working tree unchanged
+  - artifacts `evidence-Debug`/`evidence-Release` uploaded (full `build-<cfg>-full.log`, concise `build-<cfg>.log`, `build-summary-<cfg>.log`, `exports-<cfg>.log`, `tests-<cfg>.log`)
+  - First hosted run `52158285508` failed in staging (`Expand-Archive` `.NET` overload on runner); fixed in `fb01257` with `ZipFile` extraction and `runner.temp` artifact paths, rerun passed.
+  - Downloaded CI concise logs/tests/exports retained as `evidence/m0-ci-52158475772-*.log`.
+- Follow-up implementation fixes (commits `c06fdb5`, `fb01257` after `b6365a8`): actual RTV/DSV view descriptor inspection + resolved subresource and rejection of mip/array/MS view configurations (`dx11_view_layout.*`, `capture_writers.*`, `ETS2Hook.*`), CPU helper `writeSnapshotOutputs` with `CaptureResult` propagation for failed snapshots, expanded regression tests (54 passed with session 12 fixture; 52 passed/2 skipped without), removal of unused `TakeScreenshot1()` sidecar bypass, export check/evidence logs and CI staging/artifact fixes.
 
 ## Commit history deviation
 
-M0 and M1 were intended as separate reviewable commits, but landed together in `b6365a8` (`Implement M0 baseline harness and M1 writer/sidecar fixes`) because their working-tree edits, tests and documentation were interleaved in the same session. History was not rewritten; review follow-up fixes are committed separately on top so the combined commit remains auditable and recoverable.
+M0 and M1 were intended as separate reviewable commits, but landed together in `b6365a8` (`Implement M0 baseline harness and M1 writer/sidecar fixes`) because their working-tree edits, tests and documentation were interleaved in the same session. History was not rewritten; review follow-up fixes are in `c06fdb5` (`Address M0/M1 review follow-ups`) and `fb01257` (`Fix CI staging archive extraction and artifact paths`) on top of `b6365a8`, keeping the combined commit auditable and recoverable. Upstream push was denied (`s3hito` has READ only), so CI ran from fork `s3hito/ets2-data-capture`; local `origin/main` remains behind these commits.
 
 ## Open checks / risks
 
-- GitHub-hosted CI workflow run/artifacts: **pending**; local clean-copy equivalent and local scripts passed Debug+Release x64. Update with run URL/status after push.
+- Upstream `dmariaa/ets2-data-capture` has not received commits `b6365a8`..`fb01257` because authenticated account lacks push permission; they exist locally and on fork `s3hito/ets2-data-capture`.
 - Live ETS2/GPU verification was not performed (none required for offline M0; M1+ live checks remain open).
 - All M1 writer defects above were intentionally unfixed in M0 and replaced by M1 passing assertions; legacy golden files remain historical reader fixtures only.
 - `MSB8029` still warns for isolated temp directories (benign); full logs contain `/showIncludes` output and stay in temp/CI artifacts, not Git.

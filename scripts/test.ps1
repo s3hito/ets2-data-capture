@@ -72,11 +72,10 @@ if ($Session12Dir) {
 }
 
 $TestLogPath = Join-Path $ConfigDir ("tests-$Configuration.log")
-& $ExePath @testArgs *> $TestLogPath
+$TestOutput = @(& $ExePath @testArgs 2>&1 | ForEach-Object { $_.ToString() })
 $TestExit = $LASTEXITCODE
-if (Test-Path -LiteralPath $TestLogPath) {
-    Get-Content -LiteralPath $TestLogPath | ForEach-Object { Write-Host $_ }
-}
+foreach ($line in $TestOutput) { Write-Host $line }
+Set-Content -LiteralPath $TestLogPath -Value $TestOutput -Encoding UTF8
 if ($TestExit -ne 0) {
     Fail "CaptureWriterTests failed with exit code $TestExit; log: $TestLogPath"
 }

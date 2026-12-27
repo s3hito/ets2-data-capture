@@ -16,6 +16,11 @@ Start with M0 and M1 as separate reviews. Preserve working edits, vendor trees, 
 
 Record changed files, commands, results, remaining risks and pending live checks. Use [isolated builds and the documentation audit](../rules/agent-onboarding.md#2-canonical-commands). Update affected contracts, module maps and status as implementation lands. Continue independent offline work when ETS2 is unavailable. Leave skipped checks open.
 
+## Completed phases
+
+- [M0 — Reproduce the baseline](m0-baseline.md) ([evidence](m0-evidence.md), [hosted CI run](https://github.com/s3hito/ets2-data-capture/actions/runs/52158475772)): all checks complete. Kept in place for link stability rather than moved to `archive/` yet.
+- M1 offline + review follow-ups complete; fresh in-game pair/sidecar and DR validation remain open (M3).
+
 ## Archived completed phases
 
-None yet. Move completed plans to `archive/` and update links when their exit checks are met.
+None yet.

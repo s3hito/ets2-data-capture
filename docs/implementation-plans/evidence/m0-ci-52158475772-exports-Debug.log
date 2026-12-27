@@ -1,0 +1,41 @@
+﻿DLL export comparison
+DLL: D:\a\_temp\ets2dc-build\Debug\bin\ETS2DataCapture.dll
+SHA256: EE02A5A31A12DDC49F056185E44022A6E9D9002E1B569B232B175CCDCCA49364
+dumpbin exit: 0
+Expected exports: scs_telemetry_init, scs_telemetry_shutdown
+Observed exports: scs_telemetry_init, scs_telemetry_shutdown
+Result: PASS
+
+--- dumpbin /EXPORTS output ---
+
+Dump of file D:\a\_temp\ets2dc-build\Debug\bin\ETS2DataCapture.dll
+
+File Type: DLL
+
+  Section contains the following exports for ETS2DataCapture.dll
+
+    00000000 characteristics
+    FFFFFFFF time date stamp
+        0.00 version
+           1 ordinal base
+           2 number of functions
+           2 number of names
+
+    ordinal hint RVA      name
+
+          1    0 0010BDC1 scs_telemetry_init = @ILT+19900(scs_telemetry_init)
+          2    1 0010DC11 scs_telemetry_shutdown = @ILT+27660(scs_telemetry_shutdown)
+
+  Summary
+
+        1000 .00cfg
+       12000 .data
+        8000 .idata
+        1000 .msvcjmc
+       19000 .pdata
+       95000 .rdata
+        5000 .reloc
+        1000 .rsrc
+      225000 .text
+      106000 .textbss
+        1000 .tls
